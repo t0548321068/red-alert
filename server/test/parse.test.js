@@ -114,3 +114,36 @@ test('כל הארץ: מתחלק להודעות קטנות, בלי לאבד יי�
   for (const p of parts) assert.ok(Buffer.byteLength(JSON.stringify(p)) <= 3000);
   assert.deepEqual(P.chunks(['נירים']), [['נירים']]);
 });
+
+// ---- אתרי התרעות נוספים (דצמבר 2026) ----
+test('אתרים: פורמט פיקוד העורף (MissileEye, AlertMap, Wizzo)', () => {
+  assert.deepEqual(P.orefAny('{"id":"1","title":"ירי רקטות וטילים","data":["שדרות"]}'), [{ id: '1', title: 'ירי רקטות וטילים', areas: ['שדרות'] }]);
+  assert.deepEqual(P.orefAny('[{"id":"2","title":"האירוע הסתיים","data":["איבים"]}]'), [{ id: '2', title: 'האירוע הסתיים', areas: ['איבים'] }]);
+  assert.deepEqual(P.orefAny('[]'), []);
+  assert.deepEqual(P.orefAny('null'), []);
+  assert.equal(P.orefAny('<html>'), null);
+});
+test('אתרים: צבע אדום מפה (tzevadom)', () => {
+  assert.deepEqual(P.tzevadom({ id: 'a', type: 0, cities: ['שדרות'] }), { id: 'a', title: 'ירי רקטות וטילים', areas: ['שדרות'] });
+  assert.equal(P.tzevadom({ id: 'b', type: 11, cities: ['תקוע'], description: 'האירוע הסתיים' }).title, 'האירוע הסתיים');
+  assert.equal(P.tzevadom({ id: 'c', type: 11, cities: ['תקוע'], description: '' }), null);
+  assert.equal(P.tzevadom({ id: 'd', type: 0, cities: [] }), null);
+});
+test('אתרים: RocketLive, מבזק לייב, Threats', () => {
+  const now = 1796126400000;
+  const pj = JSON.stringify({ oref_city: 'שדרות', oref_title: 'ירי רקטות וטילים' });
+  assert.deepEqual(P.rocketil({ alerts: [{ timestamp: now - 5000, payload_json: pj }, { timestamp: now - 200000, payload_json: pj }] }, now).map(a => a.areas), [['שדרות']]);
+  assert.deepEqual(P.mivzak({ success: true, has_alert: true, alert: { banner_key: 'k', title: 'ירי רקטות וטילים', cities: ['שדרות'], started_at_ms: 1 } }, now),
+    { id: 'k|1', title: 'ירי רקטות וטילים', areas: ['שדרות'] });
+  assert.equal(P.mivzak({ success: true, has_alert: false, alert: null }, now), null);
+  const t = P.threats([{ alertDate: '2026-12-01 14:00:00', title: 'ירי רקטות וטילים', data: 'שדרות, איבים' }], ilTime('2026-12-01 14:00:30'));
+  assert.deepEqual(t.map(a => a.areas), [['שדרות', 'איבים']]);
+  assert.equal(P.threats('x'), null);
+});
+test('אתרים: RedAlert Live - רק הודעות רשמיות', () => {
+  assert.deepEqual(P.redalertil({ msgType: 'official', text: '🔓 **חדירת מחבלים 17:23**\n\n**אזור יהודה**\nתקוע\n\n**היכנסו מייד למרחב המוגן**' }),
+    { title: 'חדירת מחבלים', areas: ['תקוע'] });
+  assert.deepEqual(P.redalertil({ msgType: 'official', text: '✅ **עדכון 17:35**\n\n**הוסר החשש לחדירת מחבלים**\nנשלל חשש.\n\n**אזור יהודה**\nתקוע' }),
+    { title: P.END, areas: ['תקוע'] });
+  assert.equal(P.redalertil({ msgType: 'unofficial', text: 'צבע אדום\nשדרות' }), null);
+});

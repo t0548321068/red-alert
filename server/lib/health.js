@@ -8,17 +8,23 @@ const viaOf = {};
 const ok = (k, via = 'direct') => { okAt[k] = Date.now(); viaOf[k] = via; };
 /** לסימן החיים: מקורות שלא מחוברים ישירות - "oref=cf,history=cf" */
 const viaList = () => Object.keys(viaOf).filter(k => viaOf[k] !== 'direct' && Date.now() - okAt[k] < 5 * 60 * 1000).map(k => k + '=' + viaOf[k]).join(',');
-let tzofarOpen = false;
-const setTzofar = v => { tzofarOpen = v; };
+// מקורות עם חיבור פתוח קבוע (צופר, tzevadom, redalertil) - מחוברים כל עוד החיבור פתוח
+const open = {};
+const setOpen = (k, v) => { open[k] = v; };
+const setTzofar = v => setOpen('tzofar', v);
 function upList() {
   const up = Object.keys(okAt).filter(k => Date.now() - okAt[k] < 5 * 60 * 1000);
-  if (tzofarOpen && !up.includes('tzofar')) up.push('tzofar');
+  for (const k in open) if (open[k] && !up.includes(k)) up.push(k);
   return up;
 }
 
-const ALL_SOURCES = ['oref', 'history', 'archive', 'tzofar', 'tg:PikudHaOref_all', 'tg:tzevaadomm', 'tg:CumtaAlertsChannel', 'tg:Radar_Alerts'];
-const SRC_NAMES = { oref: 'פיקוד העורף – חי', history: 'פיקוד העורף – היסטוריה', archive: 'פיקוד העורף – ארכיון', tzofar: 'צופר',
-  'tg:PikudHaOref_all': 'טלגרם – פיקוד העורף', 'tg:tzevaadomm': 'טלגרם – צופר', 'tg:CumtaAlertsChannel': 'טלגרם – כומתה', 'tg:Radar_Alerts': 'טלגרם – רדאר' };
+const ALL_SOURCES = ['oref', 'history', 'archive', 'alertmap', 'wizzo', 'mivzaklive', 'rocketil', 'tzofar', 'tzevadom', 'threats', 'missileeye',
+  'tg:PikudHaOref_all', 'tg:tzevaadomm', 'tg:CumtaAlertsChannel', 'tg:Radar_Alerts', 'redalertil'];
+const SRC_NAMES = { oref: 'פיקוד העורף – חי', history: 'פיקוד העורף – היסטוריה', archive: 'פיקוד העורף – ארכיון',
+  alertmap: 'פיקוד העורף – AlertMap', wizzo: 'פיקוד העורף – Wizzo', mivzaklive: 'פיקוד העורף – מבזק לייב', rocketil: 'פיקוד העורף – RocketLive',
+  tzofar: 'צופר', tzevadom: 'צופר – צבע אדום מפה', threats: 'צופר – Threats', missileeye: 'MissileEye',
+  'tg:PikudHaOref_all': 'טלגרם – פיקוד העורף', 'tg:tzevaadomm': 'טלגרם – צופר', 'tg:CumtaAlertsChannel': 'טלגרם – כומתה', 'tg:Radar_Alerts': 'טלגרם – רדאר',
+  redalertil: 'טלגרם – RedAlert Live' };
 const downSince = {}, alerted = {};
 function watchDown() {
   setInterval(() => {
@@ -74,4 +80,4 @@ function checkUpdateFailed() {
 /** מעל 90% - לא שומרים עוד רחובות בדיסק (רק מעבירים), כדי לא לפגוע בהתרעות */
 const diskCritical = () => diskLevel >= 2;
 
-module.exports = { STARTED, ok, setTzofar, upList, watchDown, viaList, watchDisk, diskCritical, diskPct: () => diskPct };
+module.exports = { STARTED, ok, setTzofar, setOpen, upList, watchDown, viaList, watchDisk, diskCritical, diskPct: () => diskPct };

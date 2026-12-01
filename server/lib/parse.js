@@ -13,7 +13,7 @@ const decodeHtml = h => h.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')
 const SECONDS_RE = /\(\s*[\d\s]*(שניות|דקות|מיידי)[^)]*\)/g, DATE_RE = /\(\d{1,2}\/\d{1,2}\/\d{4}\).*$/, ENDED_IN_RE = /הסתיים ב(.+)/;
 // מילים שמופיעות רק בחתימה / בכותרת של ערוץ ("צופר - צבע אדום", "רדאר 📡") - אף פעם לא ביישוב
 const NOT_AREA = /צבע אדום|רדאר|כומתה|פיקוד העורף|התרעה|התראה|יישובים|ישובים|טלגרם/;
-const skip = l => l.startsWith('אזור') || /מרחב המוגן|השוהים|הסתיים|בדקות הקרובות|\.|היכנסו|בהמשך ל|נעלו|הישארו|\|/.test(l) ||
+const skip = l => l.startsWith('אזור') || /מרחב המוגן|השוהים|הסתיים|הוסר החשש|החשש הוסר|בדקות הקרובות|\.|היכנסו|בהמשך ל|נעלו|הישארו|\|/.test(l) ||
   l.startsWith('עדכון') || l.startsWith('על תושבי');
 
 /** הודעת טלגרם -> { title, areas } או null */
@@ -123,4 +123,53 @@ function chunks(areas, max = 3000) {
   return out;
 }
 
-module.exports = { NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
+
+// ---- אתרי התרעות נוספים (דצמבר 2026) ----
+/** תשובה בפורמט הקובץ החי של פיקוד העורף - אובייקט אחד או רשימה (alertmap). -> [{ id, title, areas }] */
+function orefAny(txt) {
+  let j; try { j = JSON.parse(txt); } catch (_) { return null; }
+  const list = Array.isArray(j) ? j : [j];
+  return list.map(o => o && typeof o === 'object' ? orefLive(JSON.stringify(o)) : null).filter(x => x && x.areas.length);
+}
+/** tzevadom.com (חיבור חי / התרעות אחרונות): { id, type, cities, description }. סוגים כמו צופר; 11 = הודעת טקסט של פיקוד העורף */
+function tzevadom(m) {
+  if (!m || !Array.isArray(m.cities) || !m.cities.length) return null;
+  const title = m.type === 11 ? String(m.description || '').trim() : THREATS[m.type];
+  if (!title) return null;
+  return { id: String(m.id || m.type + '|' + m.startTime), title, areas: m.cities };
+}
+/** rocketil.live: { alerts: [{ id, timestamp(ms), region_name, payload_json }] } -> התרעות מ-90 השניות האחרונות */
+function rocketil(j, now = Date.now()) {
+  const by = new Map();
+  for (const a of (j && j.alerts) || []) {
+    if (!a || now - +a.timestamp > 90 * 1000) continue;
+    let p = {}; try { p = JSON.parse(a.payload_json || '{}'); } catch (_) {}
+    const title = p.oref_title, area = p.oref_city || a.region_name;
+    if (!title || !area) continue;
+    const at = Math.round(+a.timestamp / 1000) * 1000, k = title + '|' + at;
+    if (!by.has(k)) by.set(k, { id: k, title, at, areas: [] });
+    by.get(k).areas.push(area);
+  }
+  return [...by.values()];
+}
+/** mivzaklive.co.il (באנר): { has_alert, alert: { banner_key, title, cities, started_at_ms, expires_at_ms } } */
+function mivzak(j, now = Date.now()) {
+  const a = j && j.has_alert && j.alert;
+  if (!a || !Array.isArray(a.cities) || !a.cities.length || (a.expires_at_ms && now > a.expires_at_ms)) return null;
+  const title = String(a.title || a.banner_title || '').trim();
+  return title ? { id: a.banner_key + '|' + a.started_at_ms, title, areas: a.cities } : null;
+}
+/** threats.co.il: [{ id, alertDate (שעון ישראל), title, data }] -> התרעות מ-90 השניות האחרונות */
+function threats(rows, now = Date.now()) {
+  if (!Array.isArray(rows)) return null;
+  const flat = [];
+  for (const r of rows) for (const a of String((r && r.data) || '').split(',')) if (a.trim()) flat.push({ ...r, data: a.trim() });
+  return historyGroups(flat, now);
+}
+/** redalertil.live (הודעת ערוץ): רק הודעות רשמיות - { msgType: 'official', text } -> { title, areas } */
+function redalertil(o) {
+  if (!o || o.msgType !== 'official' || !o.text) return null;
+  return telegram(String(o.text).replace(/\*\*/g, ''));
+}
+
+module.exports = { orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
