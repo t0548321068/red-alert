@@ -187,13 +187,27 @@ class AlertDisplayTest {
         val all = listOf(Prefs.Entry("", "רעידת אדמה", srvAreas.joinToString(", "), 0, t,
             times = srvAreas.associateWith { if (it == "בחלק מהאזורים בארץ") t + 2000 else t + 4000 }))
         val mine = listOf(Prefs.Entry("", "רעידת אדמה", "באר אורה, אליפז ומכרות תמנע, אילת, אזור תעשייה שחורת", 0, t + 5000))
-        val r = Prefs.mineFromServer(mine, all) { it != "בחלק מהאזורים בארץ" }[0]
+        val r = Prefs.mineAll(mine, all) { it != "בחלק מהאזורים בארץ" }[0]
         assertEquals("אילת, אזור תעשייה שחורת, אילות, אליפז ומכרות תמנע, באר אורה", r.body)
         assertEquals(1, AlertSheet.groups(r.body.split(", "), r.times, r.ts, { null }).size)   // כרטיס אחד: 11:25:37
         assertEquals(t + 4000, r.times["אילות"])
         assertEquals(t, r.ts)   // השעה של השורה - של השרת
         // בלי שורה בשרת - כמו שנשמר בטלפון
-        assertEquals(mine[0], Prefs.mineFromServer(mine, emptyList()) { true }[0])
+        assertEquals(mine[0], Prefs.mineAll(mine, emptyList()) { true }[0])
+    }
+
+    // ---- "שלי" מתמלא מהשרת גם בלי מה שהטלפון קיבל (אחרי התקנה מחדש) ----
+    @Test fun mineFromServerWithoutLocal() {
+        val t = 1_796_052_181_000L
+        val all = listOf(
+            Prefs.Entry("", "חדירת מחבלים", "תקוע, תקוע ד' וה'", 0, t),
+            Prefs.Entry("", "ירי רקטות וטילים", "שדרות", 0, t - 100_000_000L))
+        val r = Prefs.mineAll(emptyList(), all) { it.startsWith("תקוע") }
+        assertEquals(1, r.size)
+        assertEquals("תקוע, תקוע ד' וה'", r[0].body)
+        // התרעה שהטלפון קיבל ואין לה שורה בשרת - נשארת
+        val own = Prefs.Entry("10:00:00", "ירי רקטות וטילים", "פסגת זאב", 0, t + 50_000_000L)
+        assertEquals(listOf(own.ts, t), Prefs.mineAll(listOf(own), all) { it.startsWith("תקוע") || it == "פסגת זאב" }.map { it.ts })
     }
 
     // ---- השעה בשורה: של היישוב הראשון שהגיע (לא "בחלק מהאזורים בארץ") ----

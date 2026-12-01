@@ -35,53 +35,42 @@ object OrefArchive {
         } finally { conn.disconnect() }
     } catch (_: Exception) { null }
 
-    private fun merge(c: android.content.Context, fresh: List<Prefs.Entry>): List<Prefs.Entry> {
-        val yearAgo = System.currentTimeMillis() - 366 * DAY
-        val merged = LinkedHashMap<String, Prefs.Entry>()
-        (fresh + load(c)).forEach { e -> if (e.ts >= yearAgo) merged.putIfAbsent(e.title + "|" + e.ts / 60_000, e) }
-        return merged.values.sortedByDescending { it.ts }
-    }
-
     /**
-     * משלים שנה אחורה מהשרת שלנו, ושומר בטלפון. אם השרת לא עונה - מנסים שוב בפעם הבאה.
-     * מחזיר true אם נוספו התרעות (כדי לרענן את הרשימה)
-     */
-    fun backfill(c: android.content.Context): Boolean {
-        val sp = c.getSharedPreferences("archive", android.content.Context.MODE_PRIVATE)
-        if (sp.getBoolean("backfill3Done", false)) return false
-        // השרת עונה - כל השנה ממנו בבקשה אחת
-        fetchServer(0)?.let { all ->
-            val before = load(c).size
-            val m = merge(c, all); save(c, m)
-            sp.edit().putBoolean("backfill3Done", true).apply()
-            return m.size > before
-        }
-        // בלי השרת - אין השלמה של שנה (הארכיון של פיקוד העורף מחזיר רק את החודש האחרון, והוא מגיע בבקשה הרגילה)
-        return false
-    }
-
-    /**
-     * ההתרעות של החודש האחרון מהארכיון + מה שנשמר בטלפון מפעמים קודמות - כך הרשימה גדלה עם הזמן
-     * ולא נמחקת אחרי חודש (נשמר עד שנה אחורה). בלי חיבור - מה שנשמר.
+     * "הכול": הרשימה של השרת בלבד - אותה רשימה בכל הטלפונים (דצמבר 2026).
+     * נשמרת בטלפון בקובץ נפרד; בפתיחה מורידים רק מה שחדש, ופעם ביום את כל השנה מחדש (כדי שתיקונים בשרת יגיעו לכולם).
+     * השרת לא עונה - מה שנשמר מהשרת, ובלי כלום - הארכיון של פיקוד העורף והרשימה הישנה שבטלפון.
      */
     fun fetchAndKeep(c: android.content.Context): List<Prefs.Entry> {
-        val stored = load(c)
-        // מהשרת: רק מה שחדש (עם מרווח של יום); אם השרת לא עונה - הארכיון של פיקוד העורף
-        val since = if (stored.isEmpty()) System.currentTimeMillis() - 31 * DAY else stored.maxOf { it.ts } - DAY
-        val fresh = fetchServer(since) ?: try { fetchRaw() } catch (_: Exception) { emptyList() }
-        val yearAgo = System.currentTimeMillis() - 366L * 24 * 3600 * 1000
+        val sp = c.getSharedPreferences("archive", android.content.Context.MODE_PRIVATE)
+        val stored = load(c, srvFile(c))
+        val full = stored.isEmpty() || System.currentTimeMillis() - sp.getLong("srvFullAt", 0) > DAY
+        val fresh = fetchServer(if (full) 0 else stored.maxOf { it.ts } - DAY)
+        if (fresh != null) {
+            val yearAgo = System.currentTimeMillis() - 366 * DAY
+            val all = if (full) fresh.filter { it.ts >= yearAgo }.sortedByDescending { it.ts } else {
+                // אותה התרעה = אותו סוג + אותה דקה (מה שהגיע עכשיו מהשרת גובר)
+                val merged = LinkedHashMap<String, Prefs.Entry>()
+                (fresh + stored).forEach { e -> if (e.ts >= yearAgo) merged.putIfAbsent(e.title + "|" + e.ts / 60_000, e) }
+                merged.values.sortedByDescending { it.ts }
+            }
+            save(c, srvFile(c), all)
+            if (full) sp.edit().putLong("srvFullAt", System.currentTimeMillis()).apply()
+            return Prefs.collapse(all)
+        }
+        if (stored.isNotEmpty()) return Prefs.collapse(stored)
+        val raw = try { fetchRaw() } catch (_: Exception) { emptyList() }
         val merged = LinkedHashMap<String, Prefs.Entry>()
-        // אותה התרעה = אותו סוג + אותה דקה (החדשה - עם שניות - גוברת על מה שנשמר)
-        (fresh + stored).forEach { e -> if (e.ts >= yearAgo) merged.putIfAbsent(e.title + "|" + e.ts / 60_000, e) }
-        val all = merged.values.sortedByDescending { it.ts }
-        if (fresh.isNotEmpty()) save(c, all)
-        return Prefs.collapse(all)
+        (raw + load(c, file(c))).forEach { e -> merged.putIfAbsent(e.title + "|" + e.ts / 60_000, e) }
+        return Prefs.collapse(merged.values.sortedByDescending { it.ts })
     }
 
+    /** הרשימה הישנה (לפני דצמבר 2026: השרת + פיקוד העורף + מה שהצטבר) - רק כשאין שרת ואין עותק מהשרת */
     private fun file(c: android.content.Context) = java.io.File(c.filesDir, "archive.json")
+    /** העותק של הרשימה מהשרת */
+    private fun srvFile(c: android.content.Context) = java.io.File(c.filesDir, "archive_srv.json")
 
-    private fun load(c: android.content.Context): List<Prefs.Entry> = try {
-        val arr = JSONArray(file(c).readText())
+    private fun load(c: android.content.Context, f: java.io.File): List<Prefs.Entry> = try {
+        val arr = JSONArray(f.readText())
         (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             // הסוג מחושב מחדש מהכותרת (לא מה שנשמר) - כך תיקוני סיווג חלים גם על התרעות ישנות
@@ -92,13 +81,13 @@ object OrefArchive {
         }
     } catch (_: Exception) { emptyList() }
 
-    private fun save(c: android.content.Context, list: List<Prefs.Entry>) = try {
+    private fun save(c: android.content.Context, f: java.io.File, list: List<Prefs.Entry>) = try {
         val arr = JSONArray()
         list.forEach { e -> arr.put(org.json.JSONObject().put("t", e.title).put("b", e.body).put("l", e.level).put("ts", e.ts)
             .apply { if (e.times.isNotEmpty()) put("a", org.json.JSONObject().also { o -> e.times.forEach { (k, v) -> o.put(k, v) } }) }
             .apply { if (e.src.isNotEmpty()) put("src", e.src) }) }
-        val tmp = java.io.File(c.filesDir, "archive.json.tmp")
-        tmp.writeText(arr.toString()); tmp.renameTo(file(c))
+        val tmp = java.io.File(c.filesDir, f.name + ".tmp")
+        tmp.writeText(arr.toString()); tmp.renameTo(f)
     } catch (_: Exception) { false }
 
     /** השורות מהארכיון (לפני איחוד אירועים) */
