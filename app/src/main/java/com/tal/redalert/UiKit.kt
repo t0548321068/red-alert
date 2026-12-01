@@ -318,28 +318,35 @@ internal fun MainActivity.onePage(title: String, action: Pair<Int, () -> Unit>? 
 internal fun MainActivity.withToTop(root: View, page: ScrollView): FrameLayout {
     val frame = FrameLayout(this)
     frame.addView(root, FrameLayout.LayoutParams(-1, -1))
-    val ink = if (C.LIGHT) Color.parseColor("#3A3A3C") else Color.parseColor("#D1D1D6")
-    val icon = object : View(this) {
-        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.6f * resources.displayMetrics.density; color = ink
+    // המידות והצבעים נמדדו מהכפתור באנשי הקשר של סמסונג: קוטר 9.74% מרוחב המסך, ומתחתית המסך 60% מהקוטר.
+    // הכול ביחס לקוטר (128): קו עליון 43.5-85.5 בגובה 50.5, חץ 43.5,77 → 64.5,59 → 85.5,77
+    val size = (resources.displayMetrics.widthPixels * 0.0974f).toInt()
+    val circle = if (C.LIGHT) Color.parseColor("#E3E3E8") else Color.parseColor("#232323")
+    val barInk = if (C.LIGHT) Color.parseColor("#8E8E93") else Color.parseColor("#909092")
+    val chevInk = if (C.LIGHT) Color.parseColor("#3A3A3C") else Color.parseColor("#DCDCDE")
+    val btn = object : View(this) {
+        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = circle }
+        val bar = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; color = barInk; strokeCap = android.graphics.Paint.Cap.ROUND }
+        val chev = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; color = chevInk
             strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND }
         override fun onDraw(cv: android.graphics.Canvas) {
-            val u = width / 20f
-            cv.drawLine(5 * u, 5 * u, 15 * u, 5 * u, p)
-            cv.drawPath(android.graphics.Path().apply { moveTo(5 * u, 13 * u); lineTo(10 * u, 8.5f * u); lineTo(15 * u, 13 * u) }, p)
+            val u = width / 128f
+            cv.drawCircle(64 * u, 64 * u, 64 * u, fill)
+            bar.strokeWidth = 3.6f * u; chev.strokeWidth = 4.4f * u
+            cv.drawLine(43.5f * u, 50.5f * u, 85.5f * u, 50.5f * u, bar)
+            cv.drawPath(android.graphics.Path().apply { moveTo(43.5f * u, 77 * u); lineTo(64.5f * u, 59 * u); lineTo(85.5f * u, 77 * u) }, chev)
         }
-    }
-    val btn = FrameLayout(this).apply {
-        background = GradientDrawable().apply { shape = GradientDrawable.OVAL
-            setColor(if (C.LIGHT) Color.parseColor("#E3E3E8") else Color.parseColor("#2C2C2E")) }
-        elevation = dp(2).toFloat()
+    }.apply {
         contentDescription = "חזרה למעלה"
-        addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
         alpha = 0f; visibility = View.GONE
         setOnClickListener { page.smoothScrollTo(0, 0) }
     }
-    frame.addView(btn, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        .apply { bottomMargin = navMargin() + dp(6) })
+    @Suppress("DEPRECATION")
+    val nav = window?.decorView?.rootWindowInsets?.systemWindowInsetBottom ?: 0
+    frame.addView(btn, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        .apply { bottomMargin = maxOf((size * 0.6f).toInt(), nav + dp(4)) })
     // מאזין נוסף (לא setOnScrollChangeListener - העמוד עצמו משתמש בו לטעינה בחלקים, ומאזין אחד מחליף את השני)
     page.viewTreeObserver.addOnScrollChangedListener {
         val show = page.scrollY > resources.displayMetrics.heightPixels / 2
