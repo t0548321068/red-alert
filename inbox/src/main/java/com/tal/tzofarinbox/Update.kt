@@ -10,7 +10,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** עדכון אוטומטי כמו בניהול צופר: בכל פתיחה בודק (גרסה "inbox" - "פניות צופר · 1.0.0"), ומתקין לבד */
+/** עדכון אוטומטי כמו בניהול צופר: בכל פתיחה בודק (גרסה "inbox" - "צור קשר · 1.0.1"), ומתקין לבד */
 object Update {
     private const val APK = "https://github.com/t0548321068/red-alert/releases/download/inbox/tzofar-inbox.apk"
     @Volatile var status = ""

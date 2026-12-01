@@ -1,4 +1,4 @@
-// פניות צופר: כל הפניות ממסך "יצירת קשר" במקום אחד, ותשובה לפונה. אפליקציה נפרדת - רק בטלפון של טל
+// צור קשר: כל הפניות ממסך "יצירת קשר" במקום אחד, ותשובה לפונה. אפליקציה נפרדת - רק בטלפון של טל
 // (ההתראה על פנייה חדשה מגיעה רק אליה, בנושא inbox - לא לכל טלפוני הבטא)
 plugins {
     id("com.android.application")
@@ -20,7 +20,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.0.0"
+        versionName = "1.0.1"
         resValue("string", "google_app_id", ((gsClient["client_info"] as Map<String, Any?>)["mobilesdk_app_id"]).toString())
         resValue("string", "google_api_key", ((gsClient["api_key"] as List<Map<String, Any?>>).first()["current_key"]).toString())
         resValue("string", "gcm_defaultSenderId", gsProject["project_number"].toString())
