@@ -204,6 +204,7 @@ class MainActivity : Activity() {
                  else android.R.style.Theme_DeviceDefault_Light_NoActionBar)
         C.apply(dark, Palettes.current(this, dark))
         super.onCreate(savedInstanceState)
+        Prefs.resetMineOnce(this)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         window.decorView.setBackgroundColor(C.BG)
         @Suppress("DEPRECATION")
