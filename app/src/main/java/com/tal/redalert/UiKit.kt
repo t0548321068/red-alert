@@ -318,7 +318,7 @@ internal fun MainActivity.onePage(title: String, action: Pair<Int, () -> Unit>? 
 internal fun MainActivity.withToTop(root: View, page: ScrollView): FrameLayout {
     val frame = FrameLayout(this)
     frame.addView(root, FrameLayout.LayoutParams(-1, -1))
-    // המידות והצבעים נמדדו מהכפתור באנשי הקשר של סמסונג: קוטר 9.74% מרוחב המסך, ומתחתית המסך 60% מהקוטר.
+    // המידות והצבעים נמדדו מהכפתור באנשי הקשר של סמסונג: קוטר 9.74% מרוחב המסך, ומעל אזור הניווט 60% מהקוטר.
     // הכול ביחס לקוטר (128): קו עליון 43.5-85.5 בגובה 50.5, חץ 43.5,77 → 64.5,59 → 85.5,77
     val size = (resources.displayMetrics.widthPixels * 0.0974f).toInt()
     val circle = if (C.LIGHT) Color.parseColor("#E3E3E8") else Color.parseColor("#232323")
@@ -346,7 +346,7 @@ internal fun MainActivity.withToTop(root: View, page: ScrollView): FrameLayout {
     @Suppress("DEPRECATION")
     val nav = window?.decorView?.rootWindowInsets?.systemWindowInsetBottom ?: 0
     frame.addView(btn, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        .apply { bottomMargin = maxOf((size * 0.6f).toInt(), nav + dp(4)) })
+        .apply { bottomMargin = nav + (size * 0.6f).toInt() })   // מעל אזור הניווט, כמו אצל סמסונג
     // מאזין נוסף (לא setOnScrollChangeListener - העמוד עצמו משתמש בו לטעינה בחלקים, ומאזין אחד מחליף את השני)
     page.viewTreeObserver.addOnScrollChangedListener {
         val show = page.scrollY > resources.displayMetrics.heightPixels / 2
