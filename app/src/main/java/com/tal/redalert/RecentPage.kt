@@ -64,7 +64,7 @@ internal fun MainActivity.buildRecentSeg(seg: LinearLayout) {
     }
 }
 
-internal fun MainActivity.showRecent() = onePage("התרעות אחרונות",
+internal fun MainActivity.showRecent() = onePage("התרעות אחרונות", toTop = true,
     action = R.drawable.ic_map to { startActivity(Intent(this, MapActivity::class.java)) },
     subHeader = { h ->
         val seg = LinearLayout(this).apply { background = graphite(22); setPadding(dp(3), dp(3), dp(3), dp(3)) }

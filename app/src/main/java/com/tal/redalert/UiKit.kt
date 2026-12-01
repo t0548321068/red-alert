@@ -283,7 +283,7 @@ internal fun MainActivity.ouiText(c: LinearLayout, t: String) =
 
 /** עמוד בסגנון One UI: כותרת גדולה ותוכן נגלל (למשל "התרעות אחרונות") */
 internal fun MainActivity.onePage(title: String, action: Pair<Int, () -> Unit>? = null, subHeader: ((LinearLayout) -> Unit)? = null,
-                    build: (LinearLayout) -> Unit) {
+                    toTop: Boolean = false, build: (LinearLayout) -> Unit) {
     val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar)
     val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     val page = ScrollView(this).apply {
@@ -302,13 +302,51 @@ internal fun MainActivity.onePage(title: String, action: Pair<Int, () -> Unit>? 
     body.addView(content)
     body.addView(View(this), LinearLayout.LayoutParams(-1, dp(30)))
     build(content)
-    d.setContentView(fixedHeaderPage(top, page))
+    d.setContentView(if (toTop) withToTop(fixedHeaderPage(top, page), page) else fixedHeaderPage(top, page))
     d.window?.setLayout(-1, -1)
     @Suppress("DEPRECATION")
     d.window?.statusBarColor = C.BG
     edgeToEdge(d)
     track(d)
     d.show()
+}
+
+/**
+ * כפתור "חזרה למעלה" כמו באנשי הקשר של One UI 9: עיגול אפור כהה באמצע התחתית, קו וחץ דק.
+ * מופיע רק אחרי גלילה של חצי מסך, ונעלם כשחוזרים למעלה
+ */
+internal fun MainActivity.withToTop(root: View, page: ScrollView): FrameLayout {
+    val frame = FrameLayout(this)
+    frame.addView(root, FrameLayout.LayoutParams(-1, -1))
+    val ink = if (C.LIGHT) Color.parseColor("#3A3A3C") else Color.parseColor("#D1D1D6")
+    val icon = object : View(this) {
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.6f * resources.displayMetrics.density; color = ink
+            strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND }
+        override fun onDraw(cv: android.graphics.Canvas) {
+            val u = width / 20f
+            cv.drawLine(5 * u, 5 * u, 15 * u, 5 * u, p)
+            cv.drawPath(android.graphics.Path().apply { moveTo(5 * u, 13 * u); lineTo(10 * u, 8.5f * u); lineTo(15 * u, 13 * u) }, p)
+        }
+    }
+    val btn = FrameLayout(this).apply {
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL
+            setColor(if (C.LIGHT) Color.parseColor("#E3E3E8") else Color.parseColor("#2C2C2E")) }
+        elevation = dp(2).toFloat()
+        contentDescription = "חזרה למעלה"
+        addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+        alpha = 0f; visibility = View.GONE
+        setOnClickListener { page.smoothScrollTo(0, 0) }
+    }
+    frame.addView(btn, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        .apply { bottomMargin = navMargin() + dp(6) })
+    page.setOnScrollChangeListener { _, _, y, _, _ ->
+        val show = y > resources.displayMetrics.heightPixels / 2
+        if (show && btn.visibility != View.VISIBLE) { btn.visibility = View.VISIBLE; btn.animate().alpha(1f).setDuration(150).start() }
+        else if (!show && btn.visibility == View.VISIBLE && btn.alpha == 1f)
+            btn.animate().alpha(0f).setDuration(150).withEndAction { if (btn.alpha == 0f) btn.visibility = View.GONE }.start()
+    }
+    return frame
 }
 
 /**
