@@ -15,15 +15,32 @@ import com.tal.redalert.MainActivity.C
 // עמוד "התרעות אחרונות": הכל / שלי, מחולק לימים, נבנה בחלקים לפי הגלילה
 // (חלק מהמסך הראשי - MainActivity; המצב עצמו נשמר שם)
 
-/** "שלי": רק ההתרעות שהאפליקציה באמת הקפיצה לי (ההיסטוריה שלי) - לא מהארכיון */
+/** ההתרעות שהאפליקציה הקפיצה לי בעצמה (ההיסטוריה שבטלפון) */
 internal fun MainActivity.mineOf(): List<Prefs.Entry> = Prefs.history(this)
+
+/**
+ * "שלי" (דצמבר 2026): השורות מהשרת שיש בהן יישובים לפי ההגדרות של עכשיו (מיקום, אזורים, קרוב אליי, כל הארץ),
+ * יחד עם מה שהקפיץ לי הטלפון - כך "שלי" מתמלא גם אחרי התקנה מחדש. נשמר לפי הרשימה, כדי לא לחשב פעמיים
+ */
+private var mineMemo: Pair<List<Prefs.Entry>, List<Prefs.Entry>>? = null
+internal fun MainActivity.mineList(all: List<Prefs.Entry>): List<Prefs.Entry> {
+    mineMemo?.let { (src, res) -> if (src === all) return res }
+    val picks = Prefs.cities(this)
+    val near = if (Prefs.nearMe(this)) Prefs.nearbyAreas(this) else emptyList()
+    val memo = HashMap<String, Boolean>()
+    val res = Prefs.mineAll(mineOf(), all) { a -> memo.getOrPut(a) {
+        AreaData.isKnown(this, a) && AlertService.mineOf(listOf(a), picks, near) { x, f -> AreaData.matches(this, x, f) }.isNotEmpty()
+    } }
+    mineMemo = all to res
+    return res
+}
 
 /** בורר הכל / האזורים שלי (בכותרת, ליד כפתור המפה), עם מספר ההתרעות בכל אחד */
 internal fun MainActivity.buildRecentSeg(seg: LinearLayout) {
     seg.removeAllViews()
     val data = archiveCache
     val tabs = listOf(false to "הכול", true to "שלי").map { (mine, name) ->
-        val n = when { data == null -> null; mine -> mineOf().size; else -> data.size }
+        val n = when { data == null -> null; mine -> mineList(data).size; else -> data.size }
         Triple(mine, name, if (n == null) name else "$name ($n)")
     }
     // שני הכפתורים באותו רוחב - לפי הנוסח הארוך מביניהם (מודגש), בלי קפיצה כשמחליפים בחירה
@@ -60,7 +77,7 @@ internal fun MainActivity.showRecent() = onePage("התרעות אחרונות",
     if (cached != null) fillRecent(c, cached)
     else c.addView(text("טוען את כל ההתרעות…", 14f, C.MUTED2).apply { setPadding(dp(28), dp(12), dp(28), dp(12)) })
     Thread {
-        // הארכיון + מה שנשמר בטלפון מפעמים קודמות (נשמר עד שנה אחורה)
+        // הרשימה של השרת (אותה בכל הטלפונים); בלי שרת - מה שנשמר ממנו
         val list = try { OrefArchive.fetchAndKeep(this) } catch (_: Exception) { emptyList() }
             .ifEmpty { cached ?: Prefs.feed(this) }   // אין כלום - מה שהאפליקציה קלטה בעצמה
         runOnUiThread {
@@ -70,15 +87,6 @@ internal fun MainActivity.showRecent() = onePage("התרעות אחרונות",
             val y = sv?.scrollY ?: 0
             fillRecent(c, list, recentShown); sv?.post { sv.scrollTo(0, y) }
         }
-        // פעם אחת: השלמה מהארכיון שנה אחורה, ואז מרעננים את הרשימה
-        if (try { OrefArchive.backfill(this) } catch (_: Exception) { false }) {
-            val full = try { OrefArchive.fetchAndKeep(this) } catch (_: Exception) { emptyList() }
-            if (full.isNotEmpty()) runOnUiThread { archiveCache = full; recentList?.let { l ->
-                // רענון ברקע - נשארים באותו מקום ברשימה
-                val sv = generateSequence(l.parent) { it.parent }.filterIsInstance<ScrollView>().firstOrNull()
-                val y = sv?.scrollY ?: 0
-                fillRecent(l, full, recentShown); sv?.post { sv.scrollTo(0, y) } } }
-        }
     }.start()
 }
 
@@ -87,15 +95,7 @@ internal fun MainActivity.fillRecent(c: LinearLayout, all: List<Prefs.Entry>, mi
     c.removeAllViews()
     recentSegView?.let { buildRecentSeg(it) }   // מספרים מעודכנים
     // "שלי" - השורות כמו בשרת (אותם יישובים ואותו סדר ושעות), רק היישובים שלי
-    val items = if (!recentMine) Prefs.withMine(all, mineOf()) else {
-        // הבחירות שלי נקראות פעם אחת, וכל יישוב נבדק פעם אחת (מטח גדול = מאות יישובים בשורה)
-        val picks = Prefs.cities(this)
-        val near = if (Prefs.nearMe(this)) Prefs.nearbyAreas(this) else emptyList()
-        val memo = HashMap<String, Boolean>()
-        Prefs.mineFromServer(mineOf(), all) { a -> memo.getOrPut(a) {
-            AreaData.isKnown(this, a) && AlertService.mineOf(listOf(a), picks, near) { x, f -> AreaData.matches(this, x, f) }.isNotEmpty()
-        } }
-    }
+    val items = if (!recentMine) Prefs.withMine(all, mineOf()) else mineList(all)
     val muted = C.MUTED2
     recentItems = items; recentShown = 0; recentDay = null; recentCard = null
     if (items.isEmpty()) {

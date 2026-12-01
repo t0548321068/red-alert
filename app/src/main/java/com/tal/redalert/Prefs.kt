@@ -584,24 +584,28 @@ object Prefs {
     }
 
     /**
-     * "שלי" לפי השרת: לכל התרעה שהגיעה אליי - השורה התואמת מהשרת (אותו סוג וכותרת, עד 5 דקות):
-     * היישובים והסדר והשעות (גם של השורה) של השרת, רק אלה שלי (keep), ואחריהם יישובים שהגיעו אליי ואין בשרת.
-     * כך תקלה בטלפון ברגע הקבלה לא משבשת את הרשימה
+     * "שלי" מהשרת: כל שורה מהשרת עם היישובים שלי (keep), ומה שהקפיץ לי הטלפון באותה שורה מצטרף אליה
+     * (יישובים שקיבלתי בזמן אמת ואין בשרת). מה שהטלפון הקפיץ ואין לו שורה בשרת - נשאר כמו שהוא
      */
-    fun mineFromServer(mine: List<Entry>, all: List<Entry>, keep: (String) -> Boolean): List<Entry> {
+    fun mineAll(mine: List<Entry>, all: List<Entry>, keep: (String) -> Boolean): List<Entry> {
         if (all.isEmpty()) return mine
-        return mine.map { m ->
-            val e = all.firstOrNull { it.level == m.level && it.title == m.title && it.ts > 0 && m.ts > 0 && Math.abs(it.ts - m.ts) < DUP_MS }
-                ?: return@map m
-            fun split(b: String) = b.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        fun split(b: String) = b.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val used = HashSet<Int>()
+        val out = ArrayList<Entry>()
+        for (e in all) {
+            val li = mine.indices.firstOrNull { i -> i !in used && mine[i].level == e.level && mine[i].title == e.title &&
+                e.ts > 0 && mine[i].ts > 0 && Math.abs(e.ts - mine[i].ts) < DUP_MS }
             val srv = split(e.body).filter(keep)
-            val extra = split(m.body).filter { a -> a !in srv && keep(a) }
+            val extra = li?.let { i -> split(mine[i].body).filter { a -> a !in srv && keep(a) } } ?: emptyList()
             val areas = srv + extra
-            if (areas.isEmpty()) return@map m
-            val t = areaTimes(m) + areaTimes(e)   // השעות של השרת קובעות
-            // גם השעה של השורה - של פיקוד העורף (מהשרת), כמו ב"הכול"
-            m.copy(body = areas.joinToString(", "), times = areas.associateWith { t[it] ?: m.ts }, ts = e.ts)
+            if (li != null) used.add(li)
+            if (areas.isEmpty()) { if (li != null) out.add(mine[li]); continue }
+            val t = (li?.let { areaTimes(mine[it]) } ?: emptyMap()) + areaTimes(e)   // השעות של השרת קובעות
+            out.add(e.copy(body = areas.joinToString(", "), times = areas.associateWith { t[it] ?: e.ts },
+                src = e.src.ifEmpty { li?.let { mine[it].src } ?: "" }))
         }
+        mine.forEachIndexed { i, m -> if (i !in used) out.add(m) }
+        return out.sortedByDescending { it.ts }
     }
 
     internal fun mergeBody(body: String, add: List<String>): String {
