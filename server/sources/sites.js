@@ -1,0 +1,122 @@
+// אתרי התרעות נוספים (דצמבר 2026): כל אחד מקור נפרד, בדיוק כמו צופר וטלגרם.
+// חיבור חי: tzevadom.com (WebSocket), redalertil.live (SSE). בדיקה חוזרת: כל 3 שניות (רשימות אחרונות - כל 5).
+// חסימה / שגיאה - המקור נח 30 שניות, שלא ייחסם השרת. התרעה שכבר נשלחה (אותו מזהה) - לא שוב.
+const https = require('https');
+const WebSocket = require('ws');
+const { get, once, fail, log } = require('../lib/util');
+const { send } = require('../lib/push');
+const { ok, setOpen } = require('../lib/health');
+const P = require('../lib/parse');   // הפענוח עצמו (נבדק בבדיקות)
+
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
+const hdr = site => ({ 'User-Agent': UA, Accept: 'application/json, text/plain, */*', Origin: site, Referer: site + '/' });
+
+// מזהים שכבר נשלחו מכל מקור (עד 300 אחרונים)
+const seenIds = {};
+function fresh(key, id) {
+  const s = seenIds[key] = seenIds[key] || new Set();
+  if (s.has(id)) return false;
+  s.add(id); if (s.size > 300) s.delete(s.values().next().value);
+  return true;
+}
+function out(key, list, at) {
+  for (const a of list || []) if (a && fresh(key, String(a.id || a.title + '|' + a.at))) send(a.title, a.areas, key, a.at || at || Date.now());
+}
+
+// ---- בדיקה חוזרת ----
+// [מפתח, כתובת, אתר (לכותרות), כל כמה זמן, פענוח: טקסט -> רשימת התרעות או null (תשובה לא תקינה)]
+const json = t => { try { return JSON.parse(t); } catch (_) { return undefined; } };
+const POLL = [
+  ['missileeye', 'https://missileeye.com/api/alerts', 'https://missileeye.com', 3000, t => t ? P.orefAny(t) : []],
+  ['alertmap', 'https://oref.gurutv.online/oref-proxy.php?type=alerts', 'https://alertmap.online', 3000, t => t ? P.orefAny(t) : []],
+  ['wizzo', 'https://redalert.wizzo.media/redAlert.json', 'https://redalert.wizzo.media', 3000, t => t ? P.orefAny(t) : []],
+  ['mivzaklive', 'https://www.mivzaklive.co.il/wp-json/mpha/v1/banner', 'https://www.mivzaklive.co.il', 3000,
+    t => { const j = json(t); return j && j.success ? [P.mivzak(j)].filter(Boolean) : null; }],
+  ['rocketil', 'https://api.rocketil.live/api/alerts', 'https://rocketil.live', 5000,
+    t => { const j = json(t); return j && Array.isArray(j.alerts) ? P.rocketil(j) : null; }],
+  ['threats', 'https://threats.co.il/serve-alerts.php', 'https://threats.co.il', 3000, t => P.threats(json(t))],
+];
+const lastPoll = {}, restUntil = {};
+function pollAll() {
+  for (const [key, url, site, every, parse] of POLL) {
+    if (Date.now() < (restUntil[key] || 0) || Date.now() - (lastPoll[key] || 0) < every) continue;
+    lastPoll[key] = Date.now();
+    once(key, async () => {
+      try {
+        const t = await get(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), hdr(site));
+        const list = parse(t);
+        if (!list) { fail(key, new Error('תשובה לא תקינה: ' + t.slice(0, 80))); return; }
+        ok(key);
+        out(key, list);
+      } catch (e) { fail(key, e); restUntil[key] = Date.now() + 30 * 1000; }
+    });
+  }
+}
+
+// ---- tzevadom.com: WebSocket, כמו צופר ----
+function tzevadom() {
+  const key = 'tzevadom';
+  const ws = new WebSocket('wss://tzevadom.com/api/ws', { headers: hdr('https://tzevadom.com') });
+  let isAlive = true;
+  ws.on('pong', () => { isAlive = true; });
+  const alive = setInterval(() => {
+    if (!isAlive) { log('tzevadom no pong'); try { ws.terminate(); } catch (_) {} return; }
+    isAlive = false;
+    try { ws.ping(); } catch (_) {}
+  }, 30000);
+  ws.on('open', () => { setOpen(key, true); log('tzevadom connected'); });
+  ws.on('message', buf => {
+    try { const a = P.tzevadom(JSON.parse(buf.toString())); if (a) out(key, [a]); } catch (_) {}
+  });
+  let closed = false;
+  const again = () => { if (closed) return; closed = true; setOpen(key, false); clearInterval(alive); setTimeout(tzevadom, 5000); };
+  ws.on('close', again);
+  ws.on('error', e => { fail(key, e); try { ws.terminate(); } catch (_) {} });
+}
+
+// ---- redalertil.live: SSE (הודעות הערוץ). רק הודעות רשמיות של פיקוד העורף ----
+function redalertil() {
+  const key = 'redalertil';
+  let closed = false, gotData = false;
+  const again = () => { if (closed) return; closed = true; setOpen(key, false); setTimeout(redalertil, gotData ? 5000 : 30000); };
+  const req = https.get('https://redalertil.live/events', { headers: { ...hdr('https://redalertil.live'), Accept: 'text/event-stream' } }, res => {
+    if (res.statusCode !== 200) { fail(key, new Error('HTTP ' + res.statusCode)); res.resume(); return again(); }
+    setOpen(key, true); log('redalertil connected');
+    res.setEncoding('utf8');
+    let buf = '', idle;
+    const touch = () => { clearTimeout(idle); idle = setTimeout(() => { log('redalertil idle'); req.destroy(); }, 90 * 1000); };
+    touch();
+    res.on('data', d => {
+      touch(); gotData = true;
+      buf += d;
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, i); buf = buf.slice(i + 2);
+        let ev = 'message', data = '';
+        for (const l of block.split('\n')) {
+          if (l.startsWith('event:')) ev = l.slice(6).trim();
+          else if (l.startsWith('data:')) data += l.slice(5).trim();
+        }
+        // initialMessages = הודעות ישנות בחיבור - לא שולחים (רק מסמנים שנראו)
+        if (ev !== 'newMessage' && ev !== 'initialMessages') continue;
+        const j = json(data); if (!j) continue;
+        for (const m of Array.isArray(j) ? j : [j]) {
+          if (!m || !fresh(key, String(m.id)) || ev === 'initialMessages') continue;
+          const a = P.redalertil(m);
+          if (a) send(a.title, a.areas, key, m.date ? m.date * 1000 : Date.now());
+        }
+      }
+    });
+    res.on('end', () => { clearTimeout(idle); again(); });
+    res.on('error', () => { clearTimeout(idle); again(); });
+  });
+  req.on('error', e => { fail(key, e); again(); });
+}
+
+function start() {
+  setInterval(pollAll, 1000);
+  tzevadom();
+  redalertil();
+}
+
+module.exports = { start };

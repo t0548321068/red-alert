@@ -13,12 +13,29 @@ object SourceHealth {
         "oref" to "פיקוד העורף – חי",
         "history" to "פיקוד העורף – היסטוריה",
         "archive" to "פיקוד העורף – ארכיון",
+        "alertmap" to "פיקוד העורף – AlertMap",
+        "wizzo" to "פיקוד העורף – Wizzo",
+        "mivzaklive" to "פיקוד העורף – מבזק לייב",
+        "rocketil" to "פיקוד העורף – RocketLive",
         "tzofar" to "צופר (push)",
+        "tzevadom" to "צופר – צבע אדום מפה",
+        "threats" to "צופר – Threats",
+        "missileeye" to "\u200FMissileEye",   // סימן מימין לשמאל - שם שמתחיל באנגלית מוצג בימין כמו כל השאר
         "tg:PikudHaOref_all" to "טלגרם – פיקוד העורף",
         "tg:tzevaadomm" to "טלגרם – צופר",
         "tg:CumtaAlertsChannel" to "טלגרם – כומתה",
-        "tg:Radar_Alerts" to "טלגרם – רדאר"
+        "tg:Radar_Alerts" to "טלגרם – רדאר",
+        "redalertil" to "טלגרם – RedAlert Live"
     )
+
+    /**
+     * מקורות שרק השרתים בודקים (דצמבר 2026) - הטלפון לא בודק אותם בעצמו (סוללה).
+     * כשאין סימן חיים מהשרת - לא נספרים ולא מוצגים (אחרת תמיד "חלק מהמקורות")
+     */
+    private val SERVER_ONLY = setOf("alertmap", "wizzo", "mivzaklive", "rocketil", "tzevadom", "threats", "missileeye", "redalertil")
+    private fun serverFresh() = System.currentTimeMillis() - serverAt < Config.serverStaleMs
+    /** המקורות שנספרים עכשיו: הכול כשהשרת מחובר, בלי אלה של השרת כשהטלפון בודק לבד */
+    fun keys(): List<String> = if (serverFresh()) NAMES.keys.toList() else NAMES.keys.filter { it !in SERVER_ONLY }
 
     private val lastOk = ConcurrentHashMap<String, Long>()
     /** מקורות עם חיבור פתוח קבוע (push) - מחוברים כל עוד החיבור פתוח */
@@ -28,7 +45,7 @@ object SourceHealth {
     @Volatile private var startedAt = 0L
     fun reset() { startedAt = System.currentTimeMillis() }
     fun connecting(key: String) = !isUp(key) && System.currentTimeMillis() - startedAt < 30_000
-    fun anyConnecting() = NAMES.keys.any { connecting(it) }
+    fun anyConnecting() = keys().any { connecting(it) }
 
     fun ok(key: String) { lastOk[key] = System.currentTimeMillis() }
 
@@ -54,6 +71,6 @@ object SourceHealth {
         // התרעה דרך השרת: רק שם המקור המקורי (השרת הוא רק דרך להעביר אותה, לחיסכון בסוללה)
         if (key.startsWith("push:")) name(key.removePrefix("push:")) else NAMES[key] ?: key
 
-    fun upCount() = NAMES.keys.count { isUp(it) }
-    fun total() = NAMES.size
+    fun upCount() = keys().count { isUp(it) }
+    fun total() = keys().size
 }

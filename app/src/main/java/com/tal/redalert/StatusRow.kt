@@ -385,7 +385,8 @@ internal fun MainActivity.showSourcesInfo() = ouiPage("מקורות התרעה")
     val upN = SourceHealth.upCount(); val all = SourceHealth.total()
     ouiRow(list, "מקורות מחוברים", end = if (on) "$upN/$all" else "—",
         endColor = if (!on) C.MUTED else if (upN == all) C.GREEN else if (upN > 0) C.ORANGE else C.RED)
-    SourceHealth.NAMES.entries.forEachIndexed { _, (k, name) ->
+    SourceHealth.keys().forEach { k ->
+        val name = SourceHealth.name(k)
         ouiDivider(list)
         val (label, color) = when {
             !on -> "כבוי" to C.MUTED
