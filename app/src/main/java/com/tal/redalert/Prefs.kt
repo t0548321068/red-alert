@@ -552,6 +552,12 @@ object Prefs {
     private fun timesJson(e: Entry) = JSONObject().also { o -> e.times.forEach { (k, v) -> o.put(k, v) } }
     private fun timesOf(o: JSONObject?): Map<String, Long> = o?.keys()?.asSequence()?.associateWith { o.optLong(it) } ?: emptyMap()
 
+    /** פעם אחת (דצמבר 2026): "שלי" מתחיל מאפס - רק מה שהטלפון יקבל מעכשיו */
+    fun resetMineOnce(c: Context) {
+        if (sp(c).getBoolean("mineReset1", false)) return
+        sp(c).edit().putString("history", "[]").putBoolean("mineReset1", true).apply()
+    }
+
     /** היסטוריית התראות, החדשה ראשונה */
     fun history(c: Context): List<Entry> {
         val raw = sp(c).getString("history", "[]") ?: "[]"
@@ -584,28 +590,24 @@ object Prefs {
     }
 
     /**
-     * "שלי" מהשרת: כל שורה מהשרת עם היישובים שלי (keep), ומה שהקפיץ לי הטלפון באותה שורה מצטרף אליה
-     * (יישובים שקיבלתי בזמן אמת ואין בשרת). מה שהטלפון הקפיץ ואין לו שורה בשרת - נשאר כמו שהוא
+     * "שלי" לפי השרת: לכל התרעה שהגיעה אליי - השורה התואמת מהשרת (אותו סוג וכותרת, עד 5 דקות):
+     * היישובים והסדר והשעות (גם של השורה) של השרת, רק אלה שלי (keep), ואחריהם יישובים שהגיעו אליי ואין בשרת.
+     * כך תקלה בטלפון ברגע הקבלה לא משבשת את הרשימה
      */
-    fun mineAll(mine: List<Entry>, all: List<Entry>, keep: (String) -> Boolean): List<Entry> {
+    fun mineFromServer(mine: List<Entry>, all: List<Entry>, keep: (String) -> Boolean): List<Entry> {
         if (all.isEmpty()) return mine
-        fun split(b: String) = b.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        val used = HashSet<Int>()
-        val out = ArrayList<Entry>()
-        for (e in all) {
-            val li = mine.indices.firstOrNull { i -> i !in used && mine[i].level == e.level && mine[i].title == e.title &&
-                e.ts > 0 && mine[i].ts > 0 && Math.abs(e.ts - mine[i].ts) < DUP_MS }
+        return mine.map { m ->
+            val e = all.firstOrNull { it.level == m.level && it.title == m.title && it.ts > 0 && m.ts > 0 && Math.abs(it.ts - m.ts) < DUP_MS }
+                ?: return@map m
+            fun split(b: String) = b.split(",").map { it.trim() }.filter { it.isNotEmpty() }
             val srv = split(e.body).filter(keep)
-            val extra = li?.let { i -> split(mine[i].body).filter { a -> a !in srv && keep(a) } } ?: emptyList()
+            val extra = split(m.body).filter { a -> a !in srv && keep(a) }
             val areas = srv + extra
-            if (li != null) used.add(li)
-            if (areas.isEmpty()) { if (li != null) out.add(mine[li]); continue }
-            val t = (li?.let { areaTimes(mine[it]) } ?: emptyMap()) + areaTimes(e)   // השעות של השרת קובעות
-            out.add(e.copy(body = areas.joinToString(", "), times = areas.associateWith { t[it] ?: e.ts },
-                src = e.src.ifEmpty { li?.let { mine[it].src } ?: "" }))
+            if (areas.isEmpty()) return@map m
+            val t = areaTimes(m) + areaTimes(e)   // השעות של השרת קובעות
+            // גם השעה של השורה - של פיקוד העורף (מהשרת), כמו ב"הכול"
+            m.copy(body = areas.joinToString(", "), times = areas.associateWith { t[it] ?: m.ts }, ts = e.ts)
         }
-        mine.forEachIndexed { i, m -> if (i !in used) out.add(m) }
-        return out.sortedByDescending { it.ts }
     }
 
     internal fun mergeBody(body: String, add: List<String>): String {

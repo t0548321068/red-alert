@@ -340,8 +340,9 @@ internal fun MainActivity.withToTop(root: View, page: ScrollView): FrameLayout {
     }
     frame.addView(btn, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
         .apply { bottomMargin = navMargin() + dp(6) })
-    page.setOnScrollChangeListener { _, _, y, _, _ ->
-        val show = y > resources.displayMetrics.heightPixels / 2
+    // מאזין נוסף (לא setOnScrollChangeListener - העמוד עצמו משתמש בו לטעינה בחלקים, ומאזין אחד מחליף את השני)
+    page.viewTreeObserver.addOnScrollChangedListener {
+        val show = page.scrollY > resources.displayMetrics.heightPixels / 2
         if (show && btn.visibility != View.VISIBLE) { btn.visibility = View.VISIBLE; btn.animate().alpha(1f).setDuration(150).start() }
         else if (!show && btn.visibility == View.VISIBLE && btn.alpha == 1f)
             btn.animate().alpha(0f).setDuration(150).withEndAction { if (btn.alpha == 0f) btn.visibility = View.GONE }.start()
