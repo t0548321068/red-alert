@@ -3,7 +3,7 @@
 // 2. גיבוי מלא: פעם בדקה בודק שהשרת הראשי חי. אם לא ענה פעמיים ברצף - בודק את המקורות בעצמו ושולח לטלפונים
 //    התרעות וסימני חיים דרך Firebase (כך הטלפונים לא עוברים לבדוק בעצמם ולא צורכים סוללה). כשהראשי חוזר - חוזר להמתנה.
 // בנוי לפי המגבלות של Cloudflare בחינם (100 אלף בקשות ביום, 10ms עיבוד לבקשה, 50 בקשות משנה, 100 אלף כתיבות ביום):
-// בהמתנה - בקשה אחת בדקה. בגיבוי - בדיקה כל 5 שניות, מקור טלגרם אחד בכל פעם, שמירה לאחסון רק כשיש התרעה.
+// בהמתנה - בקשה אחת בדקה. בגיבוי - בדיקה כל 5 שניות, מקור טלגרם אחד ושני אתרי התרעות בכל פעם, שמירה לאחסון רק כשיש התרעה.
 const PRIMARY = 'https://tzofar-app.duckdns.org';
 const OREF = {
   live: 'https://www.oref.org.il/warningMessages/alert/Alerts.json',
@@ -62,6 +62,33 @@ const THREATS = { 0: 'ירי רקטות וטילים', 1: 'אירוע חומרי
 const PRE = 'בדקות הקרובות צפויות להתקבל התרעות באזורך', END = 'האירוע הסתיים';
 const CHANNELS = ['PikudHaOref_all', 'tzevaadomm', 'CumtaAlertsChannel', 'Radar_Alerts'];
 const TICK_MS = 5000;
+// אתרי התרעות נוספים (דצמבר 2026) - בגיבוי שניים בכל בדיקה, לפי התור (כל אתר בערך כל 20 שניות).
+// RedAlert Live (חיבור SSE קבוע) - רק בשרת הראשי. פענוח: תשובה -> [{ id, title, areas, at }] או null (לא תקינה)
+const orefAny = t => { if (!t) return []; const j = JSON.parse(t); return (Array.isArray(j) ? j : [j]).filter(o => o && o.id && Array.isArray(o.data) && o.data.length).map(o => ({ id: String(o.id), title: o.title || 'התראה', areas: o.data })); };
+const recent = (sec, now = Date.now()) => sec && now - sec * 1000 < 90e3;
+const SITES = [
+  ['missileeye', 'https://missileeye.com/api/alerts', 'https://missileeye.com', orefAny],
+  ['alertmap', 'https://oref.gurutv.online/oref-proxy.php?type=alerts', 'https://alertmap.online', orefAny],
+  ['wizzo', 'https://redalert.wizzo.media/redAlert.json', 'https://redalert.wizzo.media', orefAny],
+  ['mivzaklive', 'https://www.mivzaklive.co.il/wp-json/mpha/v1/banner', 'https://www.mivzaklive.co.il', t => {
+    const j = JSON.parse(t); if (!j || !j.success) return null;
+    const a = j.has_alert && j.alert;
+    return a && Array.isArray(a.cities) && a.cities.length && (a.title || a.banner_title) ? [{ id: a.banner_key + '|' + a.started_at_ms, title: a.title || a.banner_title, areas: a.cities }] : [];
+  }],
+  ['rocketil', 'https://api.rocketil.live/api/alerts', 'https://rocketil.live', t => {
+    const j = JSON.parse(t); if (!j || !Array.isArray(j.alerts)) return null;
+    return j.alerts.filter(a => recent(a.timestamp / 1000)).map(a => { let p = {}; try { p = JSON.parse(a.payload_json || '{}'); } catch (_) {}
+      return { id: String(a.id), title: p.oref_title, areas: [p.oref_city || a.region_name], at: +a.timestamp }; }).filter(a => a.title && a.areas[0]);
+  }],
+  ['threats', 'https://threats.co.il/serve-alerts.php', 'https://threats.co.il', t => {
+    const j = JSON.parse(t); if (!Array.isArray(j)) return null;
+    return j.filter(r => r && r.title && r.data && recent(ilTime(r.alertDate) / 1000)).map(r => ({ id: String(r.id || r.alertDate + r.data), title: r.title, areas: String(r.data).split(',').map(x => x.trim()).filter(Boolean), at: ilTime(r.alertDate) }));
+  }],
+  ['tzevadom', 'https://tzevadom.com/api/alerts-history/recent?page=1&limit=10', 'https://tzevadom.com', t => {
+    const j = JSON.parse(t); if (!Array.isArray(j)) return null;
+    return j.filter(m => m && Array.isArray(m.cities) && m.cities.length && recent(m.startTime)).map(m => ({ id: String(m.id), title: m.type === 11 ? String(m.description || '').trim() : THREATS[m.type], areas: m.cities, at: m.startTime * 1000 })).filter(a => a.title);
+  }],
+];
 
 function ilTime(s) {
   // "2026-11-04 21:30:15" שעון ישראל -> מילישניות (חורף +2, קיץ +3: בודקים את שתיהן לפי הפרש מהשעה הנוכחית)
@@ -189,7 +216,8 @@ export class Backup {
     if (!m.active) return;
     await this.state.storage.setAlarm(Date.now() + TICK_MS);
     m.n++;
-    const jobs = [this.orefLive(), this.tzofar(), this.telegram(CHANNELS[m.n % CHANNELS.length])];
+    const jobs = [this.orefLive(), this.tzofar(), this.telegram(CHANNELS[m.n % CHANNELS.length]),
+      this.site(SITES[(2 * m.n) % SITES.length]), this.site(SITES[(2 * m.n + 1) % SITES.length])];
     if (m.n % 12 === 1) jobs.push(this.orefHistory());   // כל דקה
     await Promise.allSettled(jobs);
     // סימן חיים לטלפונים כל 10 דקות (כמו השרת הראשי) - שלא יעברו לבדוק בעצמם
@@ -235,6 +263,21 @@ export class Backup {
       if (d.isDrill || !Array.isArray(d.cities) || !THREATS[d.threat ?? 0] || this.mem.tzofar.includes('|' + id + '|')) continue;
       this.mem.tzofar = ('|' + id + '|' + this.mem.tzofar).slice(0, 600);
       await this.send(THREATS[d.threat ?? 0], d.cities, 'tzofar', d.time ? d.time * 1000 : Date.now());
+    }
+  }
+  async site([key, url, origin, parse]) {
+    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), {
+      headers: { 'User-Agent': OREF_H['User-Agent'], Accept: 'application/json, text/plain, */*', Origin: origin, Referer: origin + '/' } });
+    if (!r.ok) return;
+    let list; try { list = parse((await r.text()).replace(/^\uFEFF/, '').trim()); } catch (_) { return; }
+    if (!list) return;
+    this.ok(key);
+    const seen = this.mem.sites = this.mem.sites || {};
+    for (const a of list) {
+      const id = '|' + a.id + '|';
+      if ((seen[key] || '').includes(id)) continue;
+      seen[key] = (id + (seen[key] || '')).slice(0, 600);
+      await this.send(a.title, a.areas, key, a.at || Date.now());
     }
   }
   async telegram(ch) {
