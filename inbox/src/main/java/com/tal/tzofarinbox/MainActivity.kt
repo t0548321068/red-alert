@@ -24,7 +24,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * פניות צופר: רשימת הפניות ממסך "יצירת קשר" (חדשות מסומנות בנקודה אדומה),
+ * צור קשר: רשימת הפניות ממסך "יצירת קשר" (חדשות מסומנות בנקודה אדומה),
  * ובכל פנייה - ההודעה, פרטי המכשיר, התשובות ושדה תשובה. התשובה מגיעה לפונה כהודעה באפליקציה
  */
 class MainActivity : Activity() {
@@ -110,7 +110,7 @@ class MainActivity : Activity() {
     // ---- כניסה: קוד האתר ----
     private fun loginScreen() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(40), dp(20), dp(20)) }
-        col.addView(text("פניות צופר", 26f, bold = true))
+        col.addView(text("צור קשר", 26f, bold = true))
         col.addView(text("כניסה עם קוד האתר", 15f, C.MUTED).apply { setPadding(0, dp(6), 0, dp(20)) })
         val input = EditText(this).apply {
             hint = "קוד גישה"; setTextColor(C.TEXT); setHintTextColor(C.MUTED); textSize = 17f

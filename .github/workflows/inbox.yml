@@ -1,6 +1,6 @@
 name: Build inbox APK
 
-# פניות צופר: הפניות ממסך "יצירת קשר" ותשובה לפונה. נבנית ומתפרסמת (גרסה "inbox") מענף inbox
+# צור קשר: הפניות ממסך "יצירת קשר" ותשובה לפונה. נבנית ומתפרסמת (גרסה "inbox") מענף inbox
 on:
   push:
     branches: [inbox]
@@ -28,7 +28,7 @@ jobs:
           # לא רשומה ב-settings.gradle.kts (שינוי שם בונה ומשחרר את צופר חירום) - נוספת כאן, רק לבנייה הזו
           echo 'include(":inbox")' >> settings.gradle.kts
           V=$(grep -oP 'versionName = "\K[^"]+' inbox/build.gradle.kts)
-          echo "TITLE=פניות צופר · $V" >> $GITHUB_ENV
+          echo "TITLE=צור קשר · $V" >> $GITHUB_ENV
           gradle :inbox:assembleRelease --console=plain 2>&1 | tee build.log || {
             grep -E '^e: |error:|Lint found|What went wrong' -A2 build.log | head -30 | sed 's/^/::error::/'
             exit 1
@@ -58,5 +58,5 @@ jobs:
             gh release edit inbox --repo $R --title "$TITLE" --prerelease --draft=false
           else
             gh release create inbox tzofar-inbox.apk --repo $R --prerelease --latest=false --target ${{ github.sha }} \
-              --title "$TITLE" --notes "פניות צופר: הפניות מ\"יצירת קשר\" ותשובה לפונה"
+              --title "$TITLE" --notes "צור קשר: הפניות מ\"יצירת קשר\" ותשובה לפונה"
           fi
