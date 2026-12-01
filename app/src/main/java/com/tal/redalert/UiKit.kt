@@ -325,7 +325,6 @@ internal fun MainActivity.withToTop(root: View, page: ScrollView): FrameLayout {
     val barInk = if (C.LIGHT) Color.parseColor("#8E8E93") else Color.parseColor("#909092")
     val chevInk = if (C.LIGHT) Color.parseColor("#3A3A3C") else Color.parseColor("#DCDCDE")
     val btn = object : View(this) {
-        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = circle }
         val bar = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.STROKE; color = barInk; strokeCap = android.graphics.Paint.Cap.ROUND }
         val chev = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -333,12 +332,14 @@ internal fun MainActivity.withToTop(root: View, page: ScrollView): FrameLayout {
             strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND }
         override fun onDraw(cv: android.graphics.Canvas) {
             val u = width / 128f
-            cv.drawCircle(64 * u, 64 * u, 64 * u, fill)
             bar.strokeWidth = 3.6f * u; chev.strokeWidth = 4.4f * u
             cv.drawLine(43.5f * u, 50.5f * u, 85.5f * u, 50.5f * u, bar)
             cv.drawPath(android.graphics.Path().apply { moveTo(43.5f * u, 77 * u); lineTo(64.5f * u, 59 * u); lineTo(85.5f * u, 77 * u) }, chev)
         }
     }.apply {
+        // העיגול כרקע + צל בגובה 6dp - אותה הילה כמו כפתור הבדיקה במסך הראשי
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(circle) }
+        elevation = dp(6).toFloat()
         contentDescription = "חזרה למעלה"
         alpha = 0f; visibility = View.GONE
         setOnClickListener { page.smoothScrollTo(0, 0) }
