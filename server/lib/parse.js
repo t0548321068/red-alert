@@ -210,4 +210,17 @@ function attack(m, now = Date.now()) {
   return [...by.values()];
 }
 
-module.exports = { redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
+/** rocketalert.live (SSE): { alerts: [{ name, alertTypeId, timeStamp }] }. רק רקטות (1) וכלי טיס (2), בלי הודעות "KEEP_ALIVE" */
+function rocketalert(j) {
+  const by = new Map();
+  for (const a of (j && j.alerts) || []) {
+    const title = a && { 1: 'ירי רקטות וטילים', 2: 'חדירת כלי טיס עוין' }[a.alertTypeId];
+    if (!title || !a.name || a.name === 'KEEP_ALIVE') continue;
+    const k = title + '|' + (a.timeStamp || '');
+    if (!by.has(k)) by.set(k, { id: k, title, areas: [] });
+    by.get(k).areas.push(String(a.name).trim());
+  }
+  return [...by.values()];
+}
+
+module.exports = { rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
