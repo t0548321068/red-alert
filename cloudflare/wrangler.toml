@@ -7,6 +7,10 @@ account_id = "c41a9bf68cba29e0ada409f91d801bb8"
 compatibility_date = "2025-09-01"
 workers_dev = true
 
+# להריץ את ה-Worker ממיקום בישראל (Azure israelcentral) - פיקוד העורף חוסם הרצה מחו"ל (למשל מרסיי). דצמבר 2026, ניסיון
+[placement]
+region = "azure:israelcentral"
+
 # פעם בדקה: בודקים שהשרת הראשי חי
 [triggers]
 crons = ["* * * * *"]
