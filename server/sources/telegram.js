@@ -1,10 +1,10 @@
-// טלגרם: 5 ערוצים ציבוריים (t.me/s), כל 2 שניות. חסימה / שגיאה - הערוץ נח 30 שניות (שלא ייחסם השרת)
+// טלגרם: 8 ערוצים (כולל 3 הערוצים האזוריים הרשמיים של פיקוד העורף: 1 דרום, 2 מרכז, 3 צפון) ציבוריים (t.me/s), כל 2 שניות. חסימה / שגיאה - הערוץ נח 30 שניות (שלא ייחסם השרת)
 const { get, once, fail } = require('../lib/util');
 const { send } = require('../lib/push');
 const { ok } = require('../lib/health');
 const P = require('../lib/parse');   // הפענוח עצמו (נבדק בבדיקות)
 
-const CHANNELS = ['PikudHaOref_all', 'tzevaadomm', 'CumtaAlertsChannel', 'Radar_Alerts', 'red_color'];
+const CHANNELS = ['PikudHaOref_all', 'tzevaadomm', 'CumtaAlertsChannel', 'Radar_Alerts', 'red_color', 'PikudHaOref_1', 'PikudHaOref_2', 'PikudHaOref_3'];
 const lastPost = {};
 const restUntil = {};
 

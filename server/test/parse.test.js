@@ -170,3 +170,11 @@ test('attack: קיבוץ לפי סוג וזמן, בלי ישנות ובלי init
   assert.deepEqual(P.attack({ type: 'alerts', data: [{ location: 'שדרות', title: 'ירי רקטות וטילים', alertDate: '2026-12-03T19:50:00Z' }] }, now), []);
   assert.deepEqual(P.attack({ type: 'init', data: [{ location: 'שדרות', title: 'ירי רקטות וטילים', alertDate: at }] }, now), []);
 });
+
+// ---- rocketalert.live (דצמבר 2026) ----
+test('rocketalert: רקטות וכלי טיס, בלי KEEP_ALIVE', () => {
+  assert.deepEqual(P.rocketalert({ alerts: [{ name: 'שדרות', alertTypeId: 1, timeStamp: 't1' }, { name: 'איבים', alertTypeId: 1, timeStamp: 't1' },
+    { name: 'מטולה', alertTypeId: 2, timeStamp: 't1' }, { name: 'KEEP_ALIVE', alertTypeId: 1 }, { name: 'x', alertTypeId: 9 }] }),
+    [{ id: 'ירי רקטות וטילים|t1', title: 'ירי רקטות וטילים', areas: ['שדרות', 'איבים'] }, { id: 'חדירת כלי טיס עוין|t1', title: 'חדירת כלי טיס עוין', areas: ['מטולה'] }]);
+  assert.deepEqual(P.rocketalert(null), []);
+});
