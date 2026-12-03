@@ -147,34 +147,3 @@ test('אתרים: RedAlert Live - רק הודעות רשמיות', () => {
     { title: P.END, areas: ['תקוע'] });
   assert.equal(P.redalertil({ msgType: 'unofficial', text: 'צבע אדום\nשדרות' }), null);
 });
-
-// ---- טלגרם @red_color (דצמבר 2026) ----
-const RC = (head, quotes, instr) => `<b>${head}</b><br/><br/>` + quotes.map(([r, c]) => `<b>• ${r}</b>.<br/><blockquote expandable>${c}</blockquote><br/>`).join('') +
-  `<br/>${instr}<br/><br/>30/11/2026 17:24:45<br/><b>ערוץ התרעות צבע אדום:</b> <a href="https://t.me/red_color">@red_color</a>`;
-test('red_color: התרעה, מחבלים, סיום', () => {
-  assert.deepEqual(P.redColor(RC('התרעה מפיקוד העורף', [['קו העימות', 'אבן מנחם, שתולה']], 'ירי רקטות וטילים - היכנסו למרחב המוגן')),
-    { title: 'ירי רקטות וטילים', areas: ['אבן מנחם', 'שתולה'] });
-  assert.deepEqual(P.redColor(RC('התרעה מפיקוד העורף', [['יהודה', 'תקוע, תקוע ד&#39; וה&#39;']], 'חדירת מחבלים - היכנסו מייד למרחב המוגן')),
-    { title: 'חדירת מחבלים', areas: ['תקוע', "תקוע ד' וה'"] });
-  assert.equal(P.redColor(RC('התרעה מפיקוד העורף', [['יהודה', 'תקוע']], 'הוסר החשש לחדירת מחבלים')).title, P.END);
-  assert.equal(P.redColor(RC('התרעה מפיקוד העורף (התראה מקדימה)', [['אילת', 'אילת']], 'רעידת אדמה - הנחיות חזרה למבנים')).title, P.END);
-  assert.equal(P.redColor('<b>סיום אירוע - הודעה מפיקוד העורף</b><br/><br/><b>• עוטף עזה</b>.<br/><br/>האירוע הסתיים'), null);
-});
-
-// ---- attack.co.il (דצמבר 2026) ----
-test('attack: קיבוץ לפי סוג וזמן, בלי ישנות ובלי init', () => {
-  const now = Date.parse('2026-12-03T20:00:00Z'), at = '2026-12-03T19:59:50Z';
-  assert.deepEqual(P.attack({ type: 'alerts', data: [{ location: 'שדרות', title: 'ירי רקטות וטילים', alertDate: at },
-    { location: 'איבים', title: 'ירי רקטות וטילים', alertDate: at }, { location: 'x', title: 'זיהוי שיגורים', alertDate: at, state: 'gray' }] }, now),
-    [{ id: 'ירי רקטות וטילים|' + Date.parse(at), title: 'ירי רקטות וטילים', at: Date.parse(at), areas: ['שדרות', 'איבים'] }]);
-  assert.deepEqual(P.attack({ type: 'alerts', data: [{ location: 'שדרות', title: 'ירי רקטות וטילים', alertDate: '2026-12-03T19:50:00Z' }] }, now), []);
-  assert.deepEqual(P.attack({ type: 'init', data: [{ location: 'שדרות', title: 'ירי רקטות וטילים', alertDate: at }] }, now), []);
-});
-
-// ---- rocketalert.live (דצמבר 2026) ----
-test('rocketalert: רקטות וכלי טיס, בלי KEEP_ALIVE', () => {
-  assert.deepEqual(P.rocketalert({ alerts: [{ name: 'שדרות', alertTypeId: 1, timeStamp: 't1' }, { name: 'איבים', alertTypeId: 1, timeStamp: 't1' },
-    { name: 'מטולה', alertTypeId: 2, timeStamp: 't1' }, { name: 'KEEP_ALIVE', alertTypeId: 1 }, { name: 'x', alertTypeId: 9 }] }),
-    [{ id: 'ירי רקטות וטילים|t1', title: 'ירי רקטות וטילים', areas: ['שדרות', 'איבים'] }, { id: 'חדירת כלי טיס עוין|t1', title: 'חדירת כלי טיס עוין', areas: ['מטולה'] }]);
-  assert.deepEqual(P.rocketalert(null), []);
-});

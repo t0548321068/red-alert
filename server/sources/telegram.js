@@ -1,10 +1,10 @@
-// טלגרם: 8 ערוצים (כולל 3 הערוצים האזוריים הרשמיים של פיקוד העורף: 1 דרום, 2 מרכז, 3 צפון) ציבוריים (t.me/s), כל 2 שניות. חסימה / שגיאה - הערוץ נח 30 שניות (שלא ייחסם השרת)
+// טלגרם: 4 ערוצים ציבוריים (t.me/s), כל 2 שניות. חסימה / שגיאה - הערוץ נח 30 שניות (שלא ייחסם השרת)
 const { get, once, fail } = require('../lib/util');
 const { send } = require('../lib/push');
 const { ok } = require('../lib/health');
 const P = require('../lib/parse');   // הפענוח עצמו (נבדק בבדיקות)
 
-const CHANNELS = ['PikudHaOref_all', 'tzevaadomm', 'CumtaAlertsChannel', 'Radar_Alerts', 'red_color', 'PikudHaOref_1', 'PikudHaOref_2', 'PikudHaOref_3'];
+const CHANNELS = ['PikudHaOref_all', 'tzevaadomm', 'CumtaAlertsChannel', 'Radar_Alerts'];
 const lastPost = {};
 const restUntil = {};
 
@@ -27,7 +27,7 @@ function poll(ch) {
       const newest = Math.max(...parsed.map(p => p[0]));
       if (lastPost[ch] === undefined) { lastPost[ch] = newest; return; }   // טעינה ראשונה: בלי הודעות ישנות
       for (const [, raw] of parsed.filter(p => p[0] > lastPost[ch]).sort((a, b) => a[0] - b[0])) {
-        const r = ch === 'red_color' ? P.redColor(raw) : parse(decode(raw));   // red_color: יישובים בתוך blockquote
+        const r = parse(decode(raw));
         if (r) send(r.title, r.areas, key);
       }
       lastPost[ch] = Math.max(lastPost[ch], newest);
