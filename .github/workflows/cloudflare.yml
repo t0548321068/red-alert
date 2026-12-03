@@ -22,4 +22,5 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: cloudflare
+          wranglerVersion: '4.170.0'   # הגדרת המיקום בישראל (placement.region) דורשת wrangler 4
           command: deploy
