@@ -1,5 +1,5 @@
 // אתרי התרעות נוספים (דצמבר 2026): כל אחד מקור נפרד, בדיוק כמו צופר וטלגרם.
-// חיבור חי: tzevadom.com (WebSocket), redalertil.live (SSE). בדיקה חוזרת: כל 3 שניות (רשימות אחרונות - כל 5).
+// חיבור חי: tzevadom.com ו-attack.co.il (WebSocket), redalertil.live (SSE). בדיקה חוזרת: כל 3 שניות (רשימות אחרונות - כל 5).
 // חסימה / שגיאה - המקור נח 30 שניות, שלא ייחסם השרת. התרעה שכבר נשלחה (אותו מזהה) - לא שוב.
 const https = require('https');
 const WebSocket = require('ws');
@@ -74,6 +74,27 @@ function tzevadom() {
   ws.on('error', e => { fail(key, e); try { ws.terminate(); } catch (_) {} });
 }
 
+// ---- attack.co.il: WebSocket (דצמבר 2026). המפה שלהם שולחת "ping" כל 20 שניות; התרעות - הודעה מסוג alerts ----
+// הודעת init (התרעות ישנות בחיבור) וזיהוי שיגורים (early_warning, לא של פיקוד העורף) - לא נשלחים
+function attack() {
+  const key = 'attack';
+  const ws = new WebSocket('wss://attack.co.il/ws/alert-map', { headers: hdr('https://attack.co.il') });
+  let lastMsg = Date.now();
+  const alive = setInterval(() => {
+    if (Date.now() - lastMsg > 90 * 1000) { log('attack idle'); try { ws.terminate(); } catch (_) {} return; }
+    try { ws.send('ping'); } catch (_) {}
+  }, 20000);
+  ws.on('open', () => { setOpen(key, true); log('attack connected'); });
+  ws.on('message', buf => {
+    lastMsg = Date.now();
+    try { out(key, P.attack(JSON.parse(buf.toString()))); } catch (_) {}
+  });
+  let closed = false;
+  const again = () => { if (closed) return; closed = true; setOpen(key, false); clearInterval(alive); setTimeout(attack, 5000); };
+  ws.on('close', again);
+  ws.on('error', e => { fail(key, e); try { ws.terminate(); } catch (_) {} });
+}
+
 // ---- redalertil.live: SSE (הודעות הערוץ). רק הודעות רשמיות של פיקוד העורף ----
 function redalertil() {
   const key = 'redalertil';
@@ -116,6 +137,7 @@ function redalertil() {
 function start() {
   setInterval(pollAll, 1000);
   tzevadom();
+  attack();
   redalertil();
 }
 
