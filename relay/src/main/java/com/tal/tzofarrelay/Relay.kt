@@ -28,6 +28,26 @@ object Relay {
         Src("tzofar", "צופר", "https://api.tzevaadom.co.il/notifications", 5_000),
     )
 
+    /** העברה לשרת: כשהשרת הראשי עובד אבל לא מגיע לפיקוד העורף (גם לא דרך Cloudflare) - הוא מבקש (feed),
+     *  והממסר בודק את פיקוד העורף מהבית ומעביר את התשובות לשרת כמו שהן. השרת ממשיך לשלוח לטלפונים כרגיל */
+    val feedSources = listOf(
+        Src("live", "פיקוד העורף – חי", "https://www.oref.org.il/warningMessages/alert/Alerts.json", 3_000),
+        Src("history", "פיקוד העורף – היסטוריה", "https://www.oref.org.il/warningMessages/alert/History/AlertsHistory.json", 10_000),
+        Src("archive", "פיקוד העורף – ארכיון", "https://www.oref.org.il/api/v1/AlertHistory/heb?period=lastDay", 60_000),
+    )
+    @Volatile var feed = false
+    @Volatile var feedSince = 0L
+    private fun setFeed(body: String) {
+        val f = try { JSONObject(body).optBoolean("feed") } catch (_: Exception) { return }
+        if (f && !feed) { feedSince = System.currentTimeMillis(); feedSources.forEach { it.lastTry = 0 } }
+        feed = f
+    }
+    /** תשובה של פיקוד העורף -> לשרת הראשי */
+    fun forward(c: Context, s: Src, txt: String) {
+        val (code, body) = http("$PRIMARY/relay/${s.key}", "POST", txt, mapOf("X-Relay-Key" to key(c)))
+        if (code == 200) { setFeed(body); addForwarded(c, try { JSONObject(body).optInt("sent") } catch (_: Exception) { 0 }) }
+    }
+
     // מצב השרשרת
     @Volatile var primaryOk = 0L
     @Volatile var secondaryOk = 0L
@@ -93,8 +113,9 @@ object Relay {
     fun pingPrimary(key: String): Int = try {
         val (code, body) = http("$PRIMARY/relay/ping", "POST", "", mapOf("X-Relay-Key" to key))
         drill = code == 503 && body.contains("drill")
+        if (code == 200) setFeed(body) else feed = false
         code
-    } catch (_: Exception) { drill = false; -1 }
+    } catch (_: Exception) { drill = false; feed = false; -1 }
     /** בדיקת גיבוי מהאתר: השרת הראשי עונה "לא זמין" בכוונה - כשהממסר נכנס לפעולה הוא שולח גם התרעת בדיקה */
     @Volatile var drill = false
     fun testAlert(c: Context) = fcm(c, JSONObject().put("topic", "admin")

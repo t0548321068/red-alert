@@ -254,6 +254,7 @@ class MainActivity : Activity() {
             Relay.lastCheckAt == 0L -> St(GREEN, null, true, "מתחבר…", "בודק את השרתים")
             !Relay.active && primary && (!charging || !wifi || !hasKey) ->
                 St(ORANGE, null, false, "בהמתנה – יש סיכון", if (!hasKey) "עוד אין מפתח Firebase" else if (!charging) "הטלפון לא מחובר לחשמל" else "הטלפון לא מחובר ל‑Wi‑Fi")
+            !Relay.active && primary && Relay.feed -> St(GREEN, null, false, "מעביר את פיקוד העורף", "השרת לא מגיע לפיקוד העורף – הממסר מעביר אליו · " + uptime(now - Relay.feedSince))
             !Relay.active && primary -> St(GREEN, null, false, "בהמתנה", "השרת הראשי עובד · פועל " + uptime(now - Relay.startedAt))
             !Relay.active && secondary && Relay.secondaryActive -> St(GREEN, ORANGE, false, "בהמתנה – השרת המשני פעיל", "השרת הראשי לא עונה")
             !Relay.active -> St(ORANGE, null, true, "השרתים לא עונים", "נכנס לפעולה בעוד רגע")

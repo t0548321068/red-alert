@@ -100,7 +100,22 @@ class RelayService : Service() {
                 // סימן חיים לטלפונים כל 10 דקות - שלא יעברו לבדוק בעצמם
                 if (System.currentTimeMillis() - hbAt > 10 * 60_000) { hbAt = System.currentTimeMillis(); Relay.heartbeat(this) }
             }
-            val n = if (Relay.active) "פעיל – שולח לטלפונים (השרתים לא עונים)" else "בהמתנה – השרתים עובדים"
+            // השרת עובד אבל לא מגיע לפיקוד העורף - מעבירים אליו את פיקוד העורף מהבית
+            if (!Relay.active && Relay.feed) {
+                for (s in Relay.feedSources) {
+                    if (!running || !Relay.feed || System.currentTimeMillis() - s.lastTry < s.everyMs) continue
+                    s.lastTry = System.currentTimeMillis()
+                    try {
+                        val (code, txt) = Relay.fetchSrc(s)
+                        if (code != 200) { s.error = if (code == 403) "חסום (403)" else "שגיאה $code"; continue }
+                        s.lastOk = System.currentTimeMillis(); s.error = ""
+                        Relay.forward(this, s, txt)
+                    } catch (e: Exception) { s.error = "אין חיבור" }
+                }
+            }
+            val n = if (Relay.active) "פעיל – שולח לטלפונים (השרתים לא עונים)"
+                else if (Relay.feed) "מעביר את פיקוד העורף לשרת"
+                else "בהמתנה – השרתים עובדים"
             if (n != lastNote) { lastNote = n; (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(1, note(n)) }
             Thread.sleep(500)
         }

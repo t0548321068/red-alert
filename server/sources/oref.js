@@ -13,6 +13,10 @@ const OREF_H = OREF_HEADERS;
 // אחרי חסימה עובדים דרך Cloudflare חצי שעה, ואז מנסים שוב ישירות
 const CF = 'https://oref-proxy.t0548321068.workers.dev/';
 let directDownUntil = 0, via = '';
+// הממסר בבית: כשגם ישירות וגם דרך Cloudflare פיקוד העורף לא עונה (דצמבר 2026: Cloudflare מריץ לפעמים במרסיי - חסום),
+// השרת מבקש מהממסר להעביר אליו את פיקוד העורף (בתשובה לבדיקה שלו). חוזרים לבד כשישירות / Cloudflare עובדים שוב
+let ownOkAt = Date.now();
+const needRelay = () => Date.now() - ownOkAt > 20 * 1000;
 function viaLog(v, why) { if (v !== via) { via = v; log('oref: עובדים', v === 'cf' ? 'דרך Cloudflare' : 'ישירות מהשרת', why || ''); } }
 async function orefGet(kind, url) {
   if (Date.now() >= directDownUntil) {
@@ -46,8 +50,8 @@ async function pollLive() {
     catch (e) { bad(e.message, ''); return; }
     txt = txt.replace(/\u0000/g, '').trim();
     // תקין רק אם ריק או JSON - דף שגיאה/חסימה לא נחשב "עונה"
-    if (!txt) { ok('oref', via); return; }
-    try { JSON.parse(txt); ok('oref', via); } catch (_) { bad('not JSON', txt); return; }
+    if (!txt) { ownOkAt = Date.now(); ok('oref', via); return; }
+    try { JSON.parse(txt); ownOkAt = Date.now(); ok('oref', via); } catch (_) { bad('not JSON', txt); return; }
     liveText(txt);
   });
 }
@@ -108,4 +112,4 @@ function start() {
   probeHome(); setInterval(probeHome, 5 * 60 * 1000);
 }
 
-module.exports = { start, OREF_H, liveText, historyText };
+module.exports = { start, OREF_H, liveText, historyText, needRelay };

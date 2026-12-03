@@ -55,7 +55,8 @@ function handle(req, res, u) {
     } catch (_) { /* תשובה לא תקינה */ }
     forwarded += sent;
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, sent, now }));
+    // feed: השרת לא מגיע לפיקוד העורף (ישירות ולא דרך Cloudflare) - הממסר מעביר אליו את פיקוד העורף
+    res.end(JSON.stringify({ ok: true, sent, now, feed: oref.needRelay() }));
   });
 }
 
