@@ -388,7 +388,7 @@ internal fun MainActivity.showSourcesInfo() = ouiPage("מקורות התרעה",
                 val now = System.currentTimeMillis()
                 srvCheckAt = now; srvCheckUp = up
                 if (up != null) SourceHealth.viaServer(up, now)
-                getSharedPreferences("sources_check", MODE_PRIVATE).edit().putLong("at", now).putBoolean("ok", up != null).apply()
+                getSharedPreferences("sources_check", android.content.Context.MODE_PRIVATE).edit().putLong("at", now).putBoolean("ok", up != null).apply()
                 srcChecking = false; updateIndicators()
                 done()
             }
@@ -402,7 +402,7 @@ internal fun MainActivity.showSourcesInfo() = ouiPage("מקורות התרעה",
     ouiRow(sum, "מקורות מחוברים", end = if (srcChecking) "בודק…" else if (on) "$upN/$all" else "—",
         endColor = if (srcChecking) C.BLUE else if (!on) C.MUTED else if (upN == all) C.GREEN else if (upN > 0) C.ORANGE else C.RED)
     ouiDivider(sum)
-    val chk = getSharedPreferences("sources_check", MODE_PRIVATE)
+    val chk = getSharedPreferences("sources_check", android.content.Context.MODE_PRIVATE)
     val at = chk.getLong("at", 0L)
     // תאריך משמאל ושעה מימין, כמו בכל האפליקציה
     ouiRow(sum, "בדיקה אחרונה", sub = if (at > 0 && !chk.getBoolean("ok", true)) "השרת לא ענה" else "", subColor = C.RED,
