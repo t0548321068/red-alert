@@ -84,8 +84,13 @@ const HISTORY = [
   ['archive', archive.ARCH_BASE + 'lastDay', 60 * 1000],   // הארכיון החדש (נובמבר 2026)
 ];
 const lastPoll = {};
+let histMapAt = 0;   // מתי ההיסטוריה הגיעה אחרונה דרך oref-map
+const archFromHistory = () => Date.now() - histMapAt < 60 * 1000;
 function pollHistory() {
-  for (const [key, url, every] of HISTORY) if (Date.now() - (lastPoll[key] || 0) >= every) { lastPoll[key] = Date.now(); once(key, async () => {
+  for (const [key, url, every] of HISTORY) if (Date.now() - (lastPoll[key] || 0) >= every) { lastPoll[key] = Date.now();
+    // השרת חסום וההיסטוריה מגיעה דרך oref-map - הארכיון מתמלא ממנה (באותן שורות, כולל מקדימות וסיומים), בלי השרת המשני
+    if (key === 'archive' && Date.now() < directDownUntil && archFromHistory()) continue;
+    once(key, async () => {
     try {
       const t = await orefGet(key, url);
       historyText(key, t, via[key]);
@@ -99,6 +104,7 @@ function historyText(key, t, from = 'direct') {
   if (!rows) return null;
   ok(key, from);
   if (key === 'archive') archive.ingest(rows);   // גם לרשימת ההתרעות האחרונות
+  else if (from === 'orefmap') { archive.ingest(rows); histMapAt = Date.now(); if (archFromHistory()) ok('archive', 'orefmap'); }
   let n = 0;
   for (const e of P.historyGroups(rows)) { send(e.title, e.areas, key, e.at); n++; }
   return n;
