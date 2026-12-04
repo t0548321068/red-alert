@@ -89,7 +89,10 @@ function route(req, res) {
       // לכל היותר פעם בדקה (שלא יוכלו להציף את המכשירים מבחוץ)
       if (Date.now() - lastManualHb > 60 * 1000) { lastManualHb = Date.now(); heartbeat(); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ up: health.upList(), started: health.STARTED, now: Date.now(), version: versions.latest, shabbat: require('./lib/itim').status() }));
+      // relayAt - מתי הממסר בבית שלח סימן אחרון (לעמוד הרשת באפליקציה: הטלפון לא מגיע לממסר בעצמו)
+      const rs = relay.status().seen;
+      return res.end(JSON.stringify({ up: health.upList(), started: health.STARTED, now: Date.now(), version: versions.latest, shabbat: require('./lib/itim').status(),
+        relayAt: Math.max(rs.live || 0, rs.ping || 0) }));
   }
   if (u.pathname === '/data' || u.pathname.startsWith('/data/')) return files.serveData(res, decodeURIComponent(u.pathname.slice(6)));
   res.writeHead(404); res.end();
