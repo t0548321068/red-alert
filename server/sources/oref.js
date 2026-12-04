@@ -12,25 +12,34 @@ const OREF_H = OREF_HEADERS;
 // פיקוד העורף חוסם את Oracle מנובמבר 2026. ה-Worker ב-Cloudflare (server/deploy/cloudflare/worker.js) מביא את אותם קבצים.
 // אחרי חסימה עובדים דרך Cloudflare חצי שעה, ואז מנסים שוב ישירות
 const CF = 'https://oref-proxy.t0548321068.workers.dev/';
-let directDownUntil = 0, via = '';
+let directDownUntil = 0;
+const via = {};   // לכל קובץ (live / history / archive) - הדרך שעבדה אחרונה
+const OREFMAP = { live: 'https://orefproxy5.oref-map.org/api2/alerts', history: 'https://orefproxy5.oref-map.org/api2/history' };
+let orefmapDownUntil = 0;
 // הממסר בבית: כשגם ישירות וגם דרך Cloudflare פיקוד העורף לא עונה (דצמבר 2026: Cloudflare מריץ לפעמים במרסיי - חסום),
 // השרת מבקש מהממסר להעביר אליו את פיקוד העורף (בתשובה לבדיקה שלו). חוזרים לבד כשישירות / Cloudflare עובדים שוב
 let ownOkAt = Date.now();
 const needRelay = () => Date.now() - ownOkAt > 20 * 1000;
-function viaLog(v, why) { if (v !== via) { via = v; log('oref: עובדים', v === 'cf' ? 'דרך Cloudflare' : 'ישירות מהשרת', why || ''); } }
+function viaLog(kind, v, why) { if (v !== via[kind]) { via[kind] = v; log('oref ' + kind + ': עובדים', v === 'cf' ? 'דרך Cloudflare' : v === 'orefmap' ? 'דרך oref-map (מהשרת הראשי)' : 'ישירות מהשרת', why || ''); } }
 async function orefGet(kind, url) {
   if (Date.now() >= directDownUntil) {
     const ip = egress.current();
-    try { const t = await get(url, OREF_H, { localAddress: ip }); viaLog('direct'); egress.works(ip); return t; }
+    try { const t = await get(url, OREF_H, { localAddress: ip }); viaLog(kind, 'direct'); egress.works(ip); return t; }
     catch (e) {
       if (e.status !== 403) throw e;
       egress.blocked(ip);
       directDownUntil = Date.now() + 30 * 60 * 1000;
     }
   }
+  // oref-map (דצמבר 2026): שרת מעבר ציבורי שמעביר בדיוק את אותו קובץ חי / היסטוריה - השרת הראשי מקבל את פיקוד העורף
+  // בעצמו בלי לחכות למשני. לא עונה - ממשיכים ל-Cloudflare
+  if (OREFMAP[kind] && Date.now() >= orefmapDownUntil) {
+    try { const t = await get(OREFMAP[kind] + '?t=' + Date.now(), OREF_H); viaLog(kind, 'orefmap'); return t; }
+    catch (e) { orefmapDownUntil = Date.now() + 2 * 60 * 1000; log('oref: oref-map לא עונה', kind, e.message); }
+  }
   const key = require('../lib/relay').key();
   const t = await get(CF + kind, { 'x-key': key });
-  viaLog('cf', '(השרת חסום)');
+  viaLog(kind, 'cf', '(השרת חסום)');
   return t;
 }
 
@@ -50,8 +59,8 @@ async function pollLive() {
     catch (e) { bad(e.message, ''); return; }
     txt = txt.replace(/\u0000/g, '').trim();
     // תקין רק אם ריק או JSON - דף שגיאה/חסימה לא נחשב "עונה"
-    if (!txt) { ownOkAt = Date.now(); ok('oref', via); return; }
-    try { JSON.parse(txt); ownOkAt = Date.now(); ok('oref', via); } catch (_) { bad('not JSON', txt); return; }
+    if (!txt) { ownOkAt = Date.now(); ok('oref', via.live); return; }
+    try { JSON.parse(txt); ownOkAt = Date.now(); ok('oref', via.live); } catch (_) { bad('not JSON', txt); return; }
     liveText(txt);
   });
 }
@@ -79,7 +88,7 @@ function pollHistory() {
   for (const [key, url, every] of HISTORY) if (Date.now() - (lastPoll[key] || 0) >= every) { lastPoll[key] = Date.now(); once(key, async () => {
     try {
       const t = await orefGet(key, url);
-      historyText(key, t, via);
+      historyText(key, t, via[key]);
     } catch (e) { fail(key, e); }
   }); }
 }
