@@ -38,9 +38,11 @@ internal class ShabbatScreen(private val a: MainActivity) {
 
     // שעון
     private val clockBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-    // ספרות ברוחב שווה (tnum) וכיוון קבוע משמאל לימין - השעה לא זזה כשספרה מתחלפת
-    private val time = tv(96f, Color.WHITE, bold = true).apply { includeFontPadding = false; letterSpacing = 0.02f
-        fontFeatureSettings = "tnum"; textDirection = View.TEXT_DIRECTION_LTR }
+    // בנוי בדיוק כמו השעון במסך הראשי (שלא קופץ): אותו גופן, והשעה מ-TimeFormat.clockText
+    private val time = tv(96f, Color.WHITE).apply {
+        includeFontPadding = false
+        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+    }
     private val date = tv(22f, Color.parseColor("#D8D8D8"))
     private val exit = tv(22f, Color.parseColor("#B0B0B0"))
     private val status = tv(17f, Color.parseColor("#34C759"), bold = true)
@@ -201,20 +203,10 @@ internal class ShabbatScreen(private val a: MainActivity) {
         breathing(clockOn())
         if (!clockOn()) return
         val hm = android.text.format.DateFormat.format(if (Prefs.shabbatSeconds(a)) "HH:mm:ss" else "HH:mm", now).toString()
-        // נקודתיים מהבהבות (אם נבחר): חצי שנייה מוצגות, חצי שנייה שקופות.
-        // הטקסט תמיד באותה צורה (עם צבע לנקודתיים - רגיל או שקוף), ורוחב השעון קבוע - כך השעון לא קופץ בהחלפה
-        val showColon = !Prefs.shabbatBlink(a) || now % 1000 < 500
-        val colon = if (showColon) time.currentTextColor else Color.TRANSPARENT
-        time.text = android.text.SpannableString(hm).apply {
-            hm.forEachIndexed { i, ch -> if (ch == ':') setSpan(android.text.style.ForegroundColorSpan(colon), i, i + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-        }
+        // נקודתיים מהבהבות (אם נבחר): חצי שנייה מוצגות, חצי שנייה שקופות - כמו במסך הראשי
+        time.text = TimeFormat.clockText(hm, Prefs.shabbatBlink(a) && now % 1000 >= 500)
         val size = if (Prefs.shabbatSeconds(a)) 72f else 96f
-        if (size != timeSize) {
-            timeSize = size
-            time.textSize = size
-            time.minWidth = kotlin.math.ceil(time.paint.measureText(if (Prefs.shabbatSeconds(a)) "00:00:00" else "00:00")).toInt() +
-                time.paddingLeft + time.paddingRight
-        }
+        if (size != timeSize) { timeSize = size; time.textSize = size }
         // התאריך של היום עצמו: בליל שבת - של יום שישי, ומ-00:00 - של שבת
         val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Jerusalem")).apply { timeInMillis = now }
         val days = arrayOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")
