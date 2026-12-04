@@ -35,6 +35,8 @@ const POLL = [
   ['rocketil', 'https://api.rocketil.live/api/alerts', 'https://rocketil.live', 5000,
     t => { const j = json(t); return j && Array.isArray(j.alerts) ? P.rocketil(j) : null; }],
   ['threats', 'https://threats.co.il/serve-alerts.php', 'https://threats.co.il', 3000, t => P.threats(json(t))],
+  // אפליקציית "צבע אדום" (redalert.me) - ההתרעות האחרונות, כולל מקדימות וסיום (דצמבר 2026)
+  ['redalertme', 'https://redalert.me/alerts/all', 'https://redalert.me', 3000, t => { const j = json(t); return Array.isArray(j) ? P.redalertme(j) : null; }],
 ];
 const lastPoll = {}, restUntil = {};
 function pollAll() {

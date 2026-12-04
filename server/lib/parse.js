@@ -223,4 +223,20 @@ function rocketalert(j) {
   return [...by.values()];
 }
 
-module.exports = { rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
+/** redalert.me (אפליקציית "צבע אדום"), /alerts/all: [{ id, date (שניות), area, threat }] -> התרעות מ-120 השניות האחרונות */
+const RA_THREAT = { missiles: THREATS[0], hazardousMaterials: THREATS[1], terroristInfiltration: THREATS[2], earthQuake: THREATS[3],
+  tsunami: THREATS[4], hostileAircraftIntrusion: THREATS[5], radiologicalEvent: THREATS[6], earlyWarning: PRE, leaveShelter: END };
+function redalertme(arr, now = Date.now()) {
+  const by = new Map();
+  for (const a of Array.isArray(arr) ? arr : []) {
+    const title = a && RA_THREAT[a.threat];   // תרגילים, בדיקות והודעות מערכת - לא
+    const at = a && +a.date * 1000;
+    if (!title || !a.area || !at || now - at > 120 * 1000) continue;
+    const k = a.threat + '|' + a.date;
+    if (!by.has(k)) by.set(k, { id: k, title, at, areas: [] });
+    by.get(k).areas.push(String(a.area).trim());
+  }
+  return [...by.values()];
+}
+
+module.exports = { redalertme, rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };

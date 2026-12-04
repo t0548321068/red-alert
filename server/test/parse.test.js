@@ -188,3 +188,16 @@ test('שם המקום: תת-השכונה הקרובה, רק מאותה שכונ�
   assert.equal(nearestHood(31.8190, 35.2450, 'פסגת זאב', nodes), 'פסגת זאב מערב');
   assert.equal(nearestHood(31.8190, 35.2450, 'פסגת זאב', []), null);
 });
+
+// ---- redalert.me (דצמבר 2026) ----
+test('redalert.me: סוגים, קיבוץ, בלי תרגילים וישנות', () => {
+  const now = Date.parse('2026-12-04T10:00:00Z'), d = now / 1000 - 10;
+  assert.deepEqual(P.redalertme([{ id: 1, date: d, area: 'שדרות', threat: 'missiles' }, { id: 2, date: d, area: 'איבים', threat: 'missiles' },
+    { id: 3, date: d, area: 'מטולה', threat: 'hostileAircraftIntrusion' }, { id: 4, date: d, area: 'x', threat: 'missilesDrill' },
+    { id: 5, date: d - 600, area: 'ישן', threat: 'missiles' }], now),
+    [{ id: 'missiles|' + d, title: 'ירי רקטות וטילים', at: d * 1000, areas: ['שדרות', 'איבים'] },
+     { id: 'hostileAircraftIntrusion|' + d, title: 'חדירת כלי טיס עוין', at: d * 1000, areas: ['מטולה'] }]);
+  assert.equal(P.redalertme([{ date: d, area: 'שדרות', threat: 'earlyWarning' }], now)[0].title, P.PRE);
+  assert.equal(P.redalertme([{ date: d, area: 'שדרות', threat: 'leaveShelter' }], now)[0].title, P.END);
+  assert.deepEqual(P.redalertme(null, now), []);
+});
