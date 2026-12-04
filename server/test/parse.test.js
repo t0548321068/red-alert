@@ -201,3 +201,14 @@ test('redalert.me: סוגים, קיבוץ, בלי תרגילים וישנות', 
   assert.equal(P.redalertme([{ date: d, area: 'שדרות', threat: 'leaveShelter' }], now)[0].title, P.END);
   assert.deepEqual(P.redalertme(null, now), []);
 });
+
+// ---- צופר, ההתרעות הפעילות (דצמבר 2026) ----
+test('צופר notifications: התרעה, בלי תרגיל וישנה', () => {
+  const now = Date.parse('2026-12-04T10:00:00Z'), t = now / 1000 - 5;
+  assert.deepEqual(P.tzofarNow([{ notificationId: 'a1', time: t, threat: 0, isDrill: false, cities: ['שדרות'] },
+    { notificationId: 'a2', time: t, threat: 0, isDrill: true, cities: ['איבים'] },
+    { notificationId: 'a3', time: t - 600, threat: 5, isDrill: false, cities: ['מטולה'] }], now),
+    [{ id: 'a1', title: 'ירי רקטות וטילים', areas: ['שדרות'] }]);
+  assert.deepEqual(P.tzofarNow([], now), []);
+  assert.equal(P.tzofarNow(undefined, now), null);
+});
