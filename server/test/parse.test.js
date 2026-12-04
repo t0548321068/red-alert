@@ -178,3 +178,13 @@ test('rocketalert: רקטות וכלי טיס, בלי KEEP_ALIVE', () => {
     [{ id: 'ירי רקטות וטילים|t1', title: 'ירי רקטות וטילים', areas: ['שדרות', 'איבים'] }, { id: 'חדירת כלי טיס עוין|t1', title: 'חדירת כלי טיס עוין', areas: ['מטולה'] }]);
   assert.deepEqual(P.rocketalert(null), []);
 });
+
+// ---- שם המקום: תת-שכונה לפי הנקודה הקרובה (דצמבר 2026) ----
+test('שם המקום: תת-השכונה הקרובה, רק מאותה שכונה', () => {
+  const { nearestHood } = require('../lib/weather');
+  const nodes = [{ name: 'פסגת זאב מערב', lat: 31.8205522, lon: 35.2434295 }, { name: 'פסגת זאב מזרח', lat: 31.8202240, lon: 35.2519697 },
+    { name: 'נווה יעקב', lat: 31.8400, lon: 35.2450 }];
+  assert.equal(nearestHood(31.8190, 35.2500, 'פסגת זאב', nodes), 'פסגת זאב מזרח');
+  assert.equal(nearestHood(31.8190, 35.2450, 'פסגת זאב', nodes), 'פסגת זאב מערב');
+  assert.equal(nearestHood(31.8190, 35.2450, 'פסגת זאב', []), null);
+});
