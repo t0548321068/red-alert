@@ -40,22 +40,6 @@ internal fun MainActivity.showUpdates() = ouiPage("עדכונים",
     ouiAdd(body, au)
     ouiNote(body, "לא מתעדכן באמצע אירוע – מחכה שיסתיים")
 
-    // גרסאות בטא - רק למי שפתח אותן (7 לחיצות על הגרסה)
-    if (Prefs.betaUnlocked(this) || Prefs.betaUpdates(this)) {
-        val on = Prefs.betaUpdates(this)
-        val beta = ouiCard()
-        ouiRow(beta, "גרסאות בטא", sub = if (on) "מקבל גרסאות ניסיון" else "כבוי", on = on) {
-            Prefs.setBetaUpdates(this, !on)
-            Prefs.setSkippedVersion(this, "")
-            if (Prefs.enabled(this)) AlertService.reloadPush(this)
-            if (on) Prefs.setBetaUnlocked(this, false)   // כיבוי - האפשרות חוזרת להיות מוסתרת
-            else showUpdateCheck()
-            rebuild()
-        }
-        ouiAdd(body, beta)
-        ouiNote(body, "גרסאות לפני שהן משוחררות לכולם · מזהה מכשיר: ${Prefs.deviceCode(this)}")
-    }
-
     // מה חדש בגרסה המותקנת
     val news = ouiCard()
     news.addView(text("מה חדש", 16f, C.TEXT).apply { setPadding(dp(18), dp(14), dp(18), 0) })

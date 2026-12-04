@@ -22,8 +22,6 @@ object Updater {
     private const val API = "https://api.github.com/repos/t0548321068/red-alert/releases/latest"
     private const val MIME = "application/vnd.android.package-archive"
 
-    private const val BETA_API = "https://api.github.com/repos/t0548321068/red-alert/releases/tags/beta"
-
     // הגרסה המותקנת לא משתנה כל עוד האפליקציה רצה - נקראת פעם אחת
     @Volatile private var curVer: String? = null
     fun currentVersion(c: Context): String =
@@ -63,11 +61,6 @@ object Updater {
                 if (isNewer(ver, cur)) return Update(ver, ver, url, ver, 0)
             }
         } catch (e: Exception) { failed = e }
-        if (Prefs.betaUpdates(c)) try {
-            (cheapBeta() ?: fetch(BETA_API))?.let { (ver, url, build) ->
-                if (build > buildNumber(c) && !isNewer(cur, ver)) return Update(if (ver.endsWith("b")) "$ver (בטא)" else "$ver בטא $build", "beta-$build", url, ver, build)
-            }
-        } catch (e: Exception) { if (failed == null) failed = e }
         failed?.let { throw it }
         return null
     }
@@ -106,11 +99,10 @@ object Updater {
             conn.requestMethod = "HEAD"; conn.connectTimeout = 6000; conn.readTimeout = 6000
             try { size = conn.contentLengthLong; date = conn.lastModified } finally { conn.disconnect() }
         } catch (_: Exception) { }
-        // "מה חדש" של גרסה שעוד לא הותקנה - מקובץ השינויים ב-GitHub (בענף של הגרסה: רגילה / בטא)
+        // "מה חדש" של גרסה שעוד לא הותקנה - מקובץ השינויים ב-GitHub
         val notes = try {
-            val branch = if (u.key.startsWith("beta")) "beta" else "main"
             // צופר חירום 2: קובץ השינויים שלה (בענף editor)
-            val file = if (u.key.startsWith("v2-")) "editor/editor/src/main/assets/editor_changelog.json" else "$branch/app/src/main/assets/changelog.json"
+            val file = if (u.key.startsWith("v2-")) "editor/editor/src/main/assets/editor_changelog.json" else "main/app/src/main/assets/changelog.json"
             val conn = URL("https://raw.githubusercontent.com/t0548321068/red-alert/$file")
                 .openConnection() as HttpURLConnection
             conn.connectTimeout = 6000; conn.readTimeout = 6000
@@ -152,18 +144,6 @@ object Updater {
         val loc = try { conn.getHeaderField("Location") } finally { conn.disconnect() }
         val tag = loc?.substringAfterLast("/tag/", "")?.takeIf { it.isNotEmpty() }
         tag?.let { Triple(it.removePrefix("v"), "$REPO/download/$it/red-alert.apk", 0) }
-    } catch (_: Exception) { null }
-
-    /** בטא: שם קובץ ה-APK ברשימת הקבצים כולל גרסה ומספר בנייה (red-alert-1.37.1b-500.apk) */
-    private fun cheapBeta(): Triple<String, String, Int>? = try {
-        val conn = URL("$REPO/expanded_assets/beta").openConnection() as HttpURLConnection
-        conn.connectTimeout = 8000; conn.readTimeout = 8000
-        val html = try { if (conn.responseCode != 200) "" else conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) } }
-                   finally { conn.disconnect() }
-        // אם נשארו כמה קבצים (מחיקה שנכשלה) - זה עם מספר הבנייה הגבוה
-        Regex("red-alert-([\\w.]+)-(\\d+)\\.apk").findAll(html).maxByOrNull { it.groupValues[2].toInt() }?.let { m ->
-            Triple(m.groupValues[1], "$REPO/download/beta/${m.value}", m.groupValues[2].toInt())
-        }
     } catch (_: Exception) { null }
 
     /** צופר חירום 2: הגרסה מתוך דף הגרסה באתר ("עריכת צופר · 2.0.71") */
@@ -234,10 +214,8 @@ object Updater {
     }
 
     private fun offer(a: Activity, u: Update) {
-        val beta = u.key.startsWith("beta")
-        AppSheet.show(a, (if (beta) "🧪 גרסת בטא זמינה – " else "גרסה חדשה זמינה – ") + u.label,
+        AppSheet.show(a, "גרסה חדשה זמינה – " + u.label,
             "הגרסה שלך: ${versionLabel(a)}\nלהתקין עכשיו?" +
-                (if (beta) "\n\nגרסת בטא – לפני שחרור לכולם, ייתכנו בה תקלות." else "") +
                 "\n\n\"מאוחר יותר\" – אפשר לעדכן בכל עת דרך ⚙ ← עדכונים",
             "התקן עכשיו", { download(a, u.label.replace(" ", "-"), u.url) },
             cancel = "מאוחר יותר", onCancel = { Prefs.setSkippedVersion(a, u.key) }, cancelable = false)

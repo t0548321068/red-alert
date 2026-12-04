@@ -93,7 +93,6 @@ internal fun MainActivity.showUpdateCheck() {
         sub.text = subText
         sub.visibility = if (subText.isEmpty()) View.GONE else View.VISIBLE   // בלי שורה ריקה
     }
-    val channel = if (Updater.isBetaBuild(this) || Prefs.betaUpdates(this)) "בטא" else "רגיל"
     val dateFmt = java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale.US)
     fun installedAt() = try { dateFmt.format(java.util.Date(packageManager.getPackageInfo(packageName, 0).lastUpdateTime)) } catch (_: Exception) { "" }
     fun notesCard(title: String, notes: List<String>) {
@@ -156,8 +155,6 @@ internal fun MainActivity.showUpdateCheck() {
         ring.spin()
         val c = ouiCard()
         ouiRow(c, "גרסה מותקנת", end = Updater.versionLabel(this), endColor = C.MUTED)
-        ouiDivider(c)
-        ouiRow(c, "ערוץ", end = channel, endColor = C.MUTED)
         ouiAdd(content, c)
         val started = System.currentTimeMillis()
         Thread {
@@ -177,10 +174,9 @@ internal fun MainActivity.showUpdateCheck() {
                 when {
                     u != null -> {
                         // ---- יש גרסה חדשה ----
-                        val beta = u.key.startsWith("beta")
                         val when_ = det?.date?.takeIf { it > 0 }?.let { "פורסמה " + dateFmt.format(java.util.Date(it)) } ?: ""
                         head("#162038", "#E3EBFF", R.drawable.ic_upd_new, blue, blue,
-                            (if (beta) "גרסת בטא זמינה – " else "גרסה חדשה זמינה – ") + u.ver, C.TEXT, when_)
+                            "גרסה חדשה זמינה – " + u.ver, C.TEXT, when_)
                         val cd = ouiCard()
                         ouiRow(cd, "הגרסה שלך", end = Updater.versionLabel(this), endColor = C.MUTED)
                         ouiDivider(cd)
@@ -190,7 +186,6 @@ internal fun MainActivity.showUpdateCheck() {
                         }
                         ouiAdd(content, cd)
                         notesCard("מה חדש", det?.notes ?: emptyList())
-                        if (beta) ouiNote(content, "גרסת בטא – לפני שחרור לכולם, ייתכנו בה תקלות")
                         // לחיצה כפולה לא מתחילה שתי הורדות (בלי אישור התקנה - אפשר ללחוץ שוב אחרי האישור)
                         var installing = false
                         pill("התקן עכשיו") { done -> done()
@@ -211,8 +206,6 @@ internal fun MainActivity.showUpdateCheck() {
                         ouiRow(cd, "גרסה מותקנת", end = Updater.versionLabel(this), endColor = C.MUTED)
                         ouiDivider(cd)
                         ouiRow(cd, "עודכנה בטלפון", end = installedAt(), endColor = C.MUTED)
-                        ouiDivider(cd)
-                        ouiRow(cd, "ערוץ", end = channel, endColor = C.MUTED)
                         ouiAdd(content, cd)
                         notesCard("מה חדש", Updater.currentNotes(this))
                     }

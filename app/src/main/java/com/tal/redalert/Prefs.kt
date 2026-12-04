@@ -512,13 +512,6 @@ object Prefs {
         }.start()
     }
 
-    fun betaUnlocked(c: Context) = sp(c).getBoolean("betaUnlocked", false) && betaAllowed(c)
-    fun setBetaUnlocked(c: Context, v: Boolean) = sp(c).edit().putBoolean("betaUnlocked", v).commit()
-
-    /** קבלת גרסאות בטא (לפני שהן משוחררות לכולם) */
-    fun betaUpdates(c: Context) = sp(c).getBoolean("beta", false) && betaAllowed(c)
-    fun setBetaUpdates(c: Context, v: Boolean) = sp(c).edit().putBoolean("beta", v).commit()
-
     /** גרסה שנבחר עבורה "מאוחר יותר" - לא מקפיצים עליה שוב */
     fun skippedVersion(c: Context) = sp(c).getString("skipVer", "") ?: ""
     fun setSkippedVersion(c: Context, v: String) = sp(c).edit().putString("skipVer", v).commit()
