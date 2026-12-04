@@ -172,4 +172,55 @@ function redalertil(o) {
   return telegram(String(o.text).replace(/\*\*/g, ''));
 }
 
-module.exports = { orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
+/** ערוץ הטלגרם @red_color (HTML של ההודעה): היישובים בתוך blockquote, שורת ההנחיה אחריהם ("ירי רקטות וטילים - היכנסו...") */
+function redColor(html) {
+  const areas = [...String(html).matchAll(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi)]
+    .flatMap(m => decodeHtml(m[1]).split(/[,\n]/)).map(a => a.trim()).filter(a => a && a.length <= 40 && !NOT_AREA.test(a));
+  if (!areas.length) return null;
+  const lines = decodeHtml(String(html)).split('\n').map(l => l.trim()).filter(Boolean);
+  const head = lines[0] || '';
+  const last = String(html).toLowerCase().lastIndexOf('</blockquote>');
+  const after = decodeHtml(String(html).slice(last + 13)).split('\n').map(l => l.trim())
+    .filter(l => l && !/^\d{1,2}\/\d{1,2}\/\d{4}/.test(l) && !/@red_color|ערוץ התרעות|תרומות|לתרומות|מערכת פרטית/.test(l));
+  const instr = after[after.length - 1] || '';
+  let title;
+  if (/סיום אירוע/.test(head) || /הסתיים|הוסר החשש|החשש הוסר|הנחיות חזרה|ניתן לצאת/.test(instr)) title = END;
+  else if (/בדקות הקרובות|מקדימה/.test(head + ' ' + instr)) title = PRE;
+  else {
+    const t = instr.split(' - ')[0].trim();
+    title = Object.values(THREATS).includes(t) ? t : (/כלי טיס/.test(instr) ? 'חדירת כלי טיס עוין' : /מחבלים/.test(instr) ? 'חדירת מחבלים' : 'ירי רקטות וטילים');
+  }
+  return { title, areas };
+}
+
+/** attack.co.il (חיבור חי): { type: 'alerts', data: [{ location, title, alertDate }] } -> התרעות מ-90 השניות האחרונות, מקובצות לפי סוג + זמן */
+function attack(m, now = Date.now()) {
+  if (!m || m.type !== 'alerts' || !Array.isArray(m.data)) return [];
+  const by = new Map();
+  for (const e of m.data) {
+    if (!e || !e.location || !e.title || e.state === 'gray') continue;
+    let at = new Date(String(e.alertDate || '').replace(/(\.\d{3})\d+/, '$1')).getTime();
+    if (isNaN(at)) at = now;
+    if (now - at > 90 * 1000) continue;
+    at = Math.round(at / 1000) * 1000;
+    const k = e.title + '|' + at;
+    if (!by.has(k)) by.set(k, { id: k, title: String(e.title).trim(), at, areas: [] });
+    by.get(k).areas.push(String(e.location).trim());
+  }
+  return [...by.values()];
+}
+
+/** rocketalert.live (SSE): { alerts: [{ name, alertTypeId, timeStamp }] }. רק רקטות (1) וכלי טיס (2), בלי הודעות "KEEP_ALIVE" */
+function rocketalert(j) {
+  const by = new Map();
+  for (const a of (j && j.alerts) || []) {
+    const title = a && { 1: 'ירי רקטות וטילים', 2: 'חדירת כלי טיס עוין' }[a.alertTypeId];
+    if (!title || !a.name || a.name === 'KEEP_ALIVE') continue;
+    const k = title + '|' + (a.timeStamp || '');
+    if (!by.has(k)) by.set(k, { id: k, title, areas: [] });
+    by.get(k).areas.push(String(a.name).trim());
+  }
+  return [...by.values()];
+}
+
+module.exports = { rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
