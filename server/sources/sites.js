@@ -27,6 +27,8 @@ function out(key, list, at) {
 // [מפתח, כתובת, אתר (לכותרות), כל כמה זמן, פענוח: טקסט -> רשימת התרעות או null (תשובה לא תקינה)]
 const json = t => { try { return JSON.parse(t); } catch (_) { return undefined; } };
 const POLL = [
+  // oref-map.org: מעבר ציבורי לקובץ החי של פיקוד העורף (Cloudflare בישראל) - עוד דרך אל פיקוד העורף
+  ['orefmap', 'https://oref-map.org/api/alerts', 'https://oref-map.org', 3000, t => t ? P.orefAny(t) : []],
   ['missileeye', 'https://missileeye.com/api/alerts', 'https://missileeye.com', 3000, t => t ? P.orefAny(t) : []],
   ['alertmap', 'https://oref.gurutv.online/oref-proxy.php?type=alerts', 'https://alertmap.online', 3000, t => t ? P.orefAny(t) : []],
   ['wizzo', 'https://redalert.wizzo.media/redAlert.json', 'https://redalert.wizzo.media', 3000, t => t ? P.orefAny(t) : []],

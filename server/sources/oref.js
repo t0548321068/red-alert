@@ -112,4 +112,4 @@ function start() {
   probeHome(); setInterval(probeHome, 5 * 60 * 1000);
 }
 
-module.exports = { start, OREF_H, liveText, historyText, needRelay };
+module.exports = { start, OREF_H, liveText, historyText, needRelay, orefGet };

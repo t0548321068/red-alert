@@ -10,6 +10,8 @@ const PRE = 'בדקות הקרובות צפויות להתקבל התרעות ב
 const decodeHtml = h => h.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
   .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+// שורת תאריך בסוגריים (למשל "(30/11/2026 - 17:44:18)" בערוץ פאץ') - לא יישוב
+const DATE_LINE_RE = /^\(?\s*\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}/;
 const SECONDS_RE = /\(\s*[\d\s]*(שניות|דקות|מיידי)[^)]*\)/g, DATE_RE = /\(\d{1,2}\/\d{1,2}\/\d{4}\).*$/, ENDED_IN_RE = /הסתיים ב(.+)/;
 // מילים שמופיעות רק בחתימה / בכותרת של ערוץ ("צופר - צבע אדום", "רדאר 📡") - אף פעם לא ביישוב
 const NOT_AREA = /צבע אדום|רדאר|כומתה|פיקוד העורף|התרעה|התראה|יישובים|ישובים|טלגרם/;
@@ -21,7 +23,7 @@ function telegram(text) {
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
   if (!lines.length) return null;
   let title;
-  if (/הסתיים|הוסר החשש|החשש הוסר|ניתן לצאת/.test(text)) title = END;
+  if (/הסתיים|הוסר החשש|החשש הוסר|ניתן לצאת|סיום אירוע/.test(text)) title = END;
   else if (text.includes('בדקות הקרובות')) title = PRE;
   else if (text.includes('כלי טיס')) title = 'חדירת כלי טיס עוין';
   else if (text.includes('מחבלים')) title = 'חדירת מחבלים';
@@ -40,7 +42,7 @@ function telegram(text) {
     if (bullet) { under = true; return []; }
     if (i > 0 && (!hasBullets || under) && !skip(l)) return l.split(',');
     return [];
-  }).map(a => a.replace(SECONDS_RE, '').trim().replace(/\.+$/, '')).filter(a => a && a.length <= 40 && !NOT_AREA.test(a));
+  }).map(a => a.replace(SECONDS_RE, '').trim().replace(/\.+$/, '')).filter(a => a && a.length <= 40 && !NOT_AREA.test(a) && !DATE_LINE_RE.test(a));
   return areas.length ? { title, areas } : null;
 }
 
@@ -261,4 +263,29 @@ function maller(ev, d) {
   return null;
 }
 
-module.exports = { maller, tzofarNow, redalertme, rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
+// ---- הפוש של אפליקציית פיקוד העורף (MQTT, דצמבר 2026) ----
+/** רשימת היישובים של פיקוד העורף (cities_heb.json) -> מזהה יישוב -> שם */
+function orefCityMap(list) {
+  const m = new Map();
+  for (const c of Array.isArray(list) ? list : []) {
+    const id = String((c && c.id) || '').trim(), name = String((c && c.label) || '').split('|')[0].trim();
+    if (id && name) m.set(id, name);
+  }
+  return m;
+}
+/** הודעת פוש: { id, title, citiesIds: "5001405,5001234", threatId, time } -> { id, title, areas, at } או null.
+ *  הודעה ישנה מ-maxAgeMs (למשל שנשמרה בזמן ניתוק) - null */
+function orefPush(m, cityMap, now = Date.now(), maxAgeMs = 120 * 1000) {
+  if (!m || typeof m !== 'object') return null;
+  const raw = String(m.title || '').trim();
+  const id = String(m.id || m.msgId || '').trim();
+  if (!raw || !id) return null;
+  const at = m.time ? Date.parse(String(m.time).replace(/([+-]\d{2})(\d{2})$/, '$1:$2')) : now;
+  if (Number.isFinite(at) && now - at > maxAgeMs) return null;
+  const areas = [...new Set(String(m.citiesIds || '').split(',').map(x => x.trim().replace(/^500/, '')).map(x => cityMap.get(x)).filter(Boolean))];
+  if (!areas.length) return null;
+  const title = /הסתיים/.test(raw) ? END : /בדקות הקרובות/.test(raw) ? PRE : raw;
+  return { id, title, areas, at: Number.isFinite(at) ? at : now };
+}
+
+module.exports = { orefCityMap, orefPush, maller, tzofarNow, redalertme, rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
