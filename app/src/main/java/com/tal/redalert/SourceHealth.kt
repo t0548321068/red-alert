@@ -27,6 +27,7 @@ object SourceHealth {
         "threats" to "צופר – Threats",
         "tzofarnow" to "צופר – התרעות פעילות",
         "redalertme" to "צבע אדום (RedAlert)",
+        "redalertpush" to "צבע אדום (RedAlert) – פוש",
         "maller" to "\u200FMallerAlert (מקדימות וסיומים)",
         "missileeye" to "\u200FMissileEye",   // סימן מימין לשמאל - שם שמתחיל באנגלית מוצג בימין כמו כל השאר
         "tg:PikudHaOref_all" to "טלגרם – פיקוד העורף",
@@ -47,7 +48,7 @@ object SourceHealth {
      */
     private val SERVER_ONLY = setOf("alertmap", "wizzo", "mivzaklive", "rocketil", "tzevadom", "threats", "missileeye", "redalertil",
         "attack", "rocketalert", "tg:red_color", "tg:PikudHaOref_1", "tg:PikudHaOref_2", "tg:PikudHaOref_3",
-        "orefpush", "orefmap", "kore", "tzofarnow", "redalertme", "maller", "tg:orefclick")
+        "orefpush", "orefmap", "kore", "tzofarnow", "redalertme", "maller", "tg:orefclick", "redalertpush")
     private fun serverFresh() = System.currentTimeMillis() - serverAt < Config.serverStaleMs
     /** המקורות שנספרים עכשיו: הכול כשהשרת מחובר, בלי אלה של השרת כשהטלפון בודק לבד */
     fun keys(): List<String> = if (serverFresh()) NAMES.keys.toList() else NAMES.keys.filter { it !in SERVER_ONLY }
