@@ -219,3 +219,21 @@ test('malleralert: רק מקדימה וסיום', () => {
   assert.deepEqual(P.maller('release', { cities: ['שדרות', { name: 'איבים' }] }), { title: P.END, areas: ['שדרות', 'איבים'] });
   assert.equal(P.maller('release', { cities: [] }), null);
 });
+
+test('טלגרם פאץ\': סיום אירוע, בלי שורת התאריך', () => {
+  const t = 'הודעה מפיקוד העורף\n🟢 סיום אירוע - חדירת מחבלים\n\n• אזור יהודה\n\nתקוע ד\' וה\'\n\n(30/11/2026 - 17:44:18)\n\nפאץ’ - התראות צבע אדום';
+  assert.deepEqual(P.telegram(t), { title: P.END, areas: ["תקוע ד' וה'"] });
+});
+
+test('פוש פיקוד העורף: מקדימה, אזעקה, סיום, ישנה', () => {
+  const map = P.orefCityMap([{ id: '1405', label: 'תל אביב - יפו' }, { id: '1234', label: 'באר שבע | x' }]);
+  const now = Date.parse('2026-03-24T12:49:10+02:00');
+  assert.deepEqual(P.orefPush({ title: 'בדקות הקרובות צפויות להתקבל התרעות באזורך', citiesIds: '5001405', id: '19442819', time: '2026-03-24T12:48:42+0200' }, map, now),
+    { id: '19442819', title: P.PRE, areas: ['תל אביב - יפו'], at: Date.parse('2026-03-24T12:48:42+02:00') });
+  assert.deepEqual(P.orefPush({ title: 'ירי רקטות וטילים', citiesIds: '5001405,5001234', id: '19443001', time: '2026-03-24T12:49:07+0200' }, map, now).areas, ['תל אביב - יפו', 'באר שבע']);
+  assert.equal(P.orefPush({ title: 'האירוע הסתיים', citiesIds: '5001405', id: '3', time: '2026-03-24T12:49:00+0200' }, map, now).title, P.END);
+  assert.equal(P.orefPush({ title: 'ירי רקטות וטילים', citiesIds: '5001405', id: '4', time: '2026-03-24T12:40:00+0200' }, map, now), null);
+  assert.equal(P.orefPush({ title: 'ירי רקטות וטילים', citiesIds: '999', id: '5' }, map, now), null);
+});
+
+test('oref-map: תשובה ריקה', () => { assert.deepEqual(P.orefAny('[]'), []); });

@@ -10,6 +10,7 @@ const OREF = {
   history: 'https://www.oref.org.il/warningMessages/alert/History/AlertsHistory.json',
   archive: 'https://www.oref.org.il/api/v1/AlertHistory/heb?period=lastDay',
   home: 'https://www.oref.org.il/',
+  cities: 'https://www.oref.org.il/districts/cities_heb.json',   // רשימת היישובים - לפוש של פיקוד העורף בשרת הראשי
 };
 const OREF_H = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',

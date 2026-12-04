@@ -107,6 +107,7 @@ require('./sources/oref').start();
 require('./sources/tzofar').start();
 require('./sources/telegram').start();
 require('./sources/sites').start();   // אתרי התרעות נוספים (דצמבר 2026)
+require('./sources/orefpush').start();   // הפוש של אפליקציית פיקוד העורף (דצמבר 2026)
 archive.start();
 versions.start();
 health.watchDown();
