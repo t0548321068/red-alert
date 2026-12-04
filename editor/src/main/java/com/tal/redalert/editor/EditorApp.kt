@@ -11,6 +11,8 @@ import com.tal.redalert.Prefs
  * בנוסף: שכבת העריכה (✎ ≡ - עריכה ושליחת שינויים), העדכון העצמי של צופר חירום 2, והגרסה שלה בתוך המסכים
  */
 class EditorApp : App() {
+    /** ההתקנה המשותפת של צופר חירום לא פועלת כאן - צופר חירום 2 מתעדכנת בעדכון שלה (Update) */
+    override val sharedAutoInstall: Boolean get() = false
     private var started = 0   // כמה מסכים של האפליקציה גלויים עכשיו
     override fun onCreate() {
         super.onCreate()
@@ -20,7 +22,11 @@ class EditorApp : App() {
             prev?.uncaughtException(t, e)
         }
         appVersion()
-        Prefs.setAutoUpdate(this, false)   // העדכון של צופר חירום לא שייך לכאן - צופר חירום 2 מתעדכנת לבד
+        // המתג "עדכון אוטומטי" שולט בעדכון של צופר חירום 2 עצמה (ולא נדרס יותר בכל עדכון).
+        // פעם אחת: עד עכשיו הוא כובה בכוח בכל הפעלה - חוזר לברירת המחדל (דלוק)
+        getSharedPreferences("editor_update", MODE_PRIVATE).let { sp ->
+            if (!sp.getBoolean("autoFixed", false)) { Prefs.setAutoUpdate(this, true); sp.edit().putBoolean("autoFixed", true).apply() }
+        }
         // עדכון: מחובר כל הזמן ומתקין ברגע שגרסה מתפרסמת - בלי לפתוח (והבדיקה התקופתית - גיבוי)
         UpdateListener.start(this)
         UpdateJob.schedule(this)

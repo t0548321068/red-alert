@@ -27,6 +27,7 @@ object Update {
     }
 
     fun maybeCheck(c: Context) {
+        if (!com.tal.redalert.Prefs.autoUpdate(c)) return   // "עדכון אוטומטי" כבוי - רק בבדיקה ידנית
         if (System.currentTimeMillis() - lastCheck > 60_000 || (needPermission && c.packageManager.canRequestPackageInstalls())) check(c) { Editor.refreshMenus() }
     }
 
@@ -53,6 +54,8 @@ object Update {
 
     /** background = מהבדיקה ברקע: בלי לפתוח את האפליקציה אחרי ההתקנה. done - בסוף (גם כשאין עדכון) */
     fun check(c: Context, background: Boolean = false, done: (() -> Unit)? = null, refresh: () -> Unit) {
+        // בדיקה ברקע (מחובר לעדכונים / בדיקה תקופתית) - רק כש"עדכון אוטומטי" דלוק
+        if (background && !com.tal.redalert.Prefs.autoUpdate(c)) { done?.invoke(); return }
         if (busy) { done?.invoke(); return }
         busy = true; lastCheck = System.currentTimeMillis()
         val app = c.applicationContext
