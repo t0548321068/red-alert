@@ -242,6 +242,7 @@ object Updater {
     @Synchronized
     fun autoInstall(c: Context): Boolean {
         if (!Prefs.autoUpdate(c) || !c.packageManager.canRequestPackageInstalls()) return false
+        if ((c.applicationContext as? App)?.sharedAutoInstall == false) return false   // צופר חירום 2 - העדכון שלה
         val u = try { best(c).also { remember(c, it) } } catch (_: Exception) { null } ?: return false
         if (Prefs.skippedVersion(c) == u.key) return false
         // אותה גרסה - לכל היותר פעם ב-6 שעות (שלא נוריד שוב ושוב אם ההתקנה נכשלת)

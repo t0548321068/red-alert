@@ -152,7 +152,8 @@ internal fun AlertService.updateLoop() {
 
 internal fun AlertService.notifyIfNewVersion(): Boolean {
     val v = Updater.pendingVersion(this) ?: return false
-    val auto = Prefs.autoUpdate(this) && packageManager.canRequestPackageInstalls()
+    val auto = Prefs.autoUpdate(this) && packageManager.canRequestPackageInstalls() &&
+        (applicationContext as? App)?.sharedAutoInstall != false   // צופר חירום 2 - העדכון שלה
     // התראה כשהגרסה מתפרסמת - תמיד (גם בעדכון אוטומטי), פעם אחת לכל גרסה
     val first = synchronized(updLock) {
         (Prefs.notifiedVersion(this) != v).also { if (it) Prefs.setNotifiedVersion(this, v) }
