@@ -172,7 +172,8 @@ internal fun MainActivity.updateIndicators() {
     // מיקום: מתחתיו דיוק המיקום במטרים
     val accM = shownAccuracy()
     val acc = if (accM > 0) "$accM מ׳" else "—"
-    if (locationOn()) setInd(locInd, R.drawable.ic_location, acc, if (hasPrecise()) C.GREEN else C.ORANGE)
+    if (locChecking) setInd(locInd, R.drawable.ic_location, "בודק…", C.BLUE)   // לחיצה על המיקום - מתעדכן
+    else if (locationOn()) setInd(locInd, R.drawable.ic_location, acc, if (hasPrecise()) C.GREEN else C.ORANGE)
     else setInd(locInd, R.drawable.ic_location, "כבוי", C.MUTED)
 
     // חיווי החיבור - הצבע לפי כמה מקורות עובדים ומי בודק אותם (השרת / הטלפון בגיבוי):
@@ -247,6 +248,21 @@ internal fun MainActivity.blinkNet(on: Boolean) {
     }
 }
 
+/** אייקון המיקום מהבהב בזמן עדכון המיקום (לחיצה עליו) */
+internal fun MainActivity.blinkLoc(on: Boolean) {
+    if (on && locBlink == null) {
+        locBlink = android.animation.ObjectAnimator.ofFloat(locInd, "alpha", 1f, 0.25f).apply {
+            duration = 500
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            start()
+        }
+    } else if (!on && locBlink != null) {
+        locBlink?.cancel(); locBlink = null
+        locInd.alpha = 1f
+    }
+}
+
 internal fun MainActivity.blinkServer(on: Boolean) {
     if (on && srvBlink == null) {
         srvBlink = android.animation.ObjectAnimator.ofFloat(srvInd, "alpha", 1f, 0.25f).apply {
@@ -271,16 +287,22 @@ internal fun MainActivity.onLocationIndicator() {
             val now = System.currentTimeMillis()
             if (now - locTapAt < 30_000L) { toast("המיקום כבר מתעדכן…"); return }
             locTapAt = now
+            // בזמן העדכון: אייקון המיקום כחול ומהבהב עם "בודק…" - לפחות 2 שניות (כמו בבדיקת הרשת והמקורות)
+            locChecking = true; blinkLoc(true); updateIndicators()
             updateWeather(force = true, manual = true)
             refreshNearby { list ->
-                locTapAt = 0L
-                if (isFinishing || isDestroyed) return@refreshNearby
-                val area = list?.firstOrNull() ?: Prefs.nearbyAreas(this).firstOrNull()
-                toast(when {
-                    list == null && area == null -> "לא הצלחתי לקבל מיקום – נסה שוב"
-                    area != null -> "המיקום עודכן · $area"
-                    else -> "המיקום עודכן"
-                })
+                ui.postDelayed({
+                    locTapAt = 0L
+                    locChecking = false; blinkLoc(false)
+                    if (isFinishing || isDestroyed) return@postDelayed
+                    updateIndicators()
+                    val area = list?.firstOrNull() ?: Prefs.nearbyAreas(this).firstOrNull()
+                    toast(when {
+                        list == null && area == null -> "לא הצלחתי לקבל מיקום – נסה שוב"
+                        area != null -> "המיקום עודכן · $area"
+                        else -> "המיקום עודכן"
+                    })
+                }, (2000 - (System.currentTimeMillis() - now)).coerceAtLeast(0))
             }
         }
     }

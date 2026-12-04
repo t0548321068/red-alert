@@ -293,9 +293,10 @@ internal fun MainActivity.onePage(title: String, action: Pair<Int, () -> Unit>? 
     }
     // כותרת כמו במסך הראשי, ואם יש - כפתור פעולה באותו מקום כמו האייקונים שם (למשל מפה). קבועה - לא נגללת
     val top = LinearLayout(this)
+    // רוחב מלא - אחרת השורה מתכווצת לגודל הכותרת והאייקון (למשל מפה) נצמד אליה במקום לשבת בקצה
     top.addView(pageHeader(title).apply {
         action?.let { (icon, run) -> addView(headerIcon(icon, run), LinearLayout.LayoutParams(dp(46), dp(46))) }
-    })
+    }, LinearLayout.LayoutParams(-1, -2))
     // שורה ממורכזת מתחת לכותרת (למשל סינון הכול / שלי)
     subHeader?.let { body.addView(LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(4)); it(this) }) }
     val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

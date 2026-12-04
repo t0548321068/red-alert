@@ -648,7 +648,7 @@ class MainActivity : Activity() {
         ui.removeCallbacksAndMessages(null)
         pulseAnims.forEach { it.cancel() }
         verBlink?.cancel(); verBlink = null   // הבהובי שורת החיוויים - שלא יחזיקו את המסך הישן
-        srvBlink?.cancel(); srvBlink = null; netBlink?.cancel(); netBlink = null
+        srvBlink?.cancel(); srvBlink = null; netBlink?.cancel(); netBlink = null; locBlink?.cancel(); locBlink = null
         recentList = null; recentSegView = null
         shabbatScreen?.destroy(); shabbatScreen = null
         super.onDestroy()
@@ -731,6 +731,7 @@ class MainActivity : Activity() {
     /** "מתחבר…" מהבהב עד שמתחבר */
     internal var srvBlink: android.animation.ObjectAnimator? = null
     internal var netBlink: android.animation.ObjectAnimator? = null
+    internal var locBlink: android.animation.ObjectAnimator? = null
     /** חיווי החיבור: הכיתוב והצבעים הנוכחיים (צבע שני = מתחלפים כל חצי שנייה) */
     internal var srvLabel = ""
     internal var srvColors: Pair<Int, Int?>? = null
@@ -751,6 +752,8 @@ class MainActivity : Activity() {
     internal var srcChecking = false
     /** כפתור "בדיקה" בעמוד הרשת רץ עכשיו */
     internal var netChecking = false
+    /** לחיצה על אייקון המיקום - המיקום מתעדכן עכשיו */
+    internal var locChecking = false
 
     internal var testSpeaker: Speaker? = null
 
