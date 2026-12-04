@@ -1,5 +1,5 @@
 // אתרי התרעות נוספים (דצמבר 2026): כל אחד מקור נפרד, בדיוק כמו צופר וטלגרם.
-// חיבור חי: tzevadom.com (WebSocket), redalertil.live (SSE). בדיקה חוזרת: כל 3 שניות (רשימות אחרונות - כל 5).
+// חיבור חי: tzevadom.com ו-attack.co.il (WebSocket), redalertil.live ו-rocketalert.live (SSE). בדיקה חוזרת: כל 3 שניות (רשימות אחרונות - כל 5).
 // חסימה / שגיאה - המקור נח 30 שניות, שלא ייחסם השרת. התרעה שכבר נשלחה (אותו מזהה) - לא שוב.
 const https = require('https');
 const WebSocket = require('ws');
@@ -74,6 +74,27 @@ function tzevadom() {
   ws.on('error', e => { fail(key, e); try { ws.terminate(); } catch (_) {} });
 }
 
+// ---- attack.co.il: WebSocket (דצמבר 2026). המפה שלהם שולחת "ping" כל 20 שניות; התרעות - הודעה מסוג alerts ----
+// הודעת init (התרעות ישנות בחיבור) וזיהוי שיגורים (early_warning, לא של פיקוד העורף) - לא נשלחים
+function attack() {
+  const key = 'attack';
+  const ws = new WebSocket('wss://attack.co.il/ws/alert-map', { headers: hdr('https://attack.co.il') });
+  let lastMsg = Date.now();
+  const alive = setInterval(() => {
+    if (Date.now() - lastMsg > 90 * 1000) { log('attack idle'); try { ws.terminate(); } catch (_) {} return; }
+    try { ws.send('ping'); } catch (_) {}
+  }, 20000);
+  ws.on('open', () => { setOpen(key, true); log('attack connected'); });
+  ws.on('message', buf => {
+    lastMsg = Date.now();
+    try { out(key, P.attack(JSON.parse(buf.toString()))); } catch (_) {}
+  });
+  let closed = false;
+  const again = () => { if (closed) return; closed = true; setOpen(key, false); clearInterval(alive); setTimeout(attack, 5000); };
+  ws.on('close', again);
+  ws.on('error', e => { fail(key, e); try { ws.terminate(); } catch (_) {} });
+}
+
 // ---- redalertil.live: SSE (הודעות הערוץ). רק הודעות רשמיות של פיקוד העורף ----
 function redalertil() {
   const key = 'redalertil';
@@ -113,10 +134,40 @@ function redalertil() {
   req.on('error', e => { fail(key, e); again(); });
 }
 
+// ---- rocketalert.live: SSE (דצמבר 2026), לפי הקוד הפתוח שלהם (github.com/ErezNagar/rocket-alert). רק רקטות וכלי טיס ----
+function rocketalert() {
+  const key = 'rocketalert';
+  let closed = false, gotData = false;
+  const again = () => { if (closed) return; closed = true; setOpen(key, false); setTimeout(rocketalert, gotData ? 5000 : 30000); };
+  const req = https.get('https://agg.rocketalert.live/api/v2/alerts/real-time', { headers: { ...hdr('https://rocketalert.live'), Accept: 'text/event-stream' } }, res => {
+    if (res.statusCode !== 200) { fail(key, new Error('HTTP ' + res.statusCode)); res.resume(); return again(); }
+    setOpen(key, true); log('rocketalert connected');
+    res.setEncoding('utf8');
+    let buf = '', idle;
+    const touch = () => { clearTimeout(idle); idle = setTimeout(() => { log('rocketalert idle'); req.destroy(); }, 90 * 1000); };
+    touch();
+    res.on('data', d => {
+      touch(); gotData = true;
+      buf += d;
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, i); buf = buf.slice(i + 2);
+        const data = block.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('');
+        if (data) out(key, P.rocketalert(json(data)));
+      }
+    });
+    res.on('end', () => { clearTimeout(idle); again(); });
+    res.on('error', () => { clearTimeout(idle); again(); });
+  });
+  req.on('error', e => { fail(key, e); again(); });
+}
+
 function start() {
   setInterval(pollAll, 1000);
   tzevadom();
+  attack();
   redalertil();
+  rocketalert();
 }
 
 module.exports = { start };
