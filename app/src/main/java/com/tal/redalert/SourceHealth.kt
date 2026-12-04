@@ -17,14 +17,20 @@ object SourceHealth {
         "wizzo" to "פיקוד העורף – Wizzo",
         "mivzaklive" to "פיקוד העורף – מבזק לייב",
         "rocketil" to "פיקוד העורף – RocketLive",
+        "attack" to "פיקוד העורף – Attack",
+        "rocketalert" to "פיקוד העורף – RocketAlert",
         "tzofar" to "צופר (push)",
         "tzevadom" to "צופר – צבע אדום מפה",
         "threats" to "צופר – Threats",
         "missileeye" to "\u200FMissileEye",   // סימן מימין לשמאל - שם שמתחיל באנגלית מוצג בימין כמו כל השאר
         "tg:PikudHaOref_all" to "טלגרם – פיקוד העורף",
+        "tg:PikudHaOref_1" to "טלגרם – פיקוד העורף דרום",
+        "tg:PikudHaOref_2" to "טלגרם – פיקוד העורף מרכז",
+        "tg:PikudHaOref_3" to "טלגרם – פיקוד העורף צפון",
         "tg:tzevaadomm" to "טלגרם – צופר",
         "tg:CumtaAlertsChannel" to "טלגרם – כומתה",
         "tg:Radar_Alerts" to "טלגרם – רדאר",
+        "tg:red_color" to "טלגרם – צבע אדום",
         "redalertil" to "טלגרם – RedAlert Live"
     )
 
@@ -32,7 +38,8 @@ object SourceHealth {
      * מקורות שרק השרתים בודקים (דצמבר 2026) - הטלפון לא בודק אותם בעצמו (סוללה).
      * כשאין סימן חיים מהשרת - לא נספרים ולא מוצגים (אחרת תמיד "חלק מהמקורות")
      */
-    private val SERVER_ONLY = setOf("alertmap", "wizzo", "mivzaklive", "rocketil", "tzevadom", "threats", "missileeye", "redalertil")
+    private val SERVER_ONLY = setOf("alertmap", "wizzo", "mivzaklive", "rocketil", "tzevadom", "threats", "missileeye", "redalertil",
+        "attack", "rocketalert", "tg:red_color", "tg:PikudHaOref_1", "tg:PikudHaOref_2", "tg:PikudHaOref_3")
     private fun serverFresh() = System.currentTimeMillis() - serverAt < Config.serverStaleMs
     /** המקורות שנספרים עכשיו: הכול כשהשרת מחובר, בלי אלה של השרת כשהטלפון בודק לבד */
     fun keys(): List<String> = if (serverFresh()) NAMES.keys.toList() else NAMES.keys.filter { it !in SERVER_ONLY }
