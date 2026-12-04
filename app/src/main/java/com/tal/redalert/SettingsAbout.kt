@@ -29,6 +29,9 @@ internal fun MainActivity.showUpdates() = ouiPage("עדכונים",
     val checkedAt = Prefs.lastUpdateCheck(this).takeIf { it > 0 }?.let {
         java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(it)) } ?: "עוד לא"
     ouiRow(ver, "בדיקה אחרונה", end = checkedAt, endColor = C.MUTED)
+    ouiDivider(ver)
+    // מזהה המכשיר - למשל כדי להוסיף טלפון לרשימת המכשירים שמקבלים הודעות תקלה
+    ouiRow(ver, "מזהה מכשיר", end = Prefs.deviceCode(this), endColor = C.MUTED)
     ouiAdd(body, ver)
     ouiNote(body, "מהעדכון השני ההתקנה אוטומטית, בלי ללחוץ על \"התקן\"")
 
@@ -39,22 +42,6 @@ internal fun MainActivity.showUpdates() = ouiPage("עדכונים",
         Prefs.setAutoUpdate(this, !auto); rebuild() }
     ouiAdd(body, au)
     ouiNote(body, "לא מתעדכן באמצע אירוע – מחכה שיסתיים")
-
-    // גרסאות בטא - רק למי שפתח אותן (7 לחיצות על הגרסה)
-    if (Prefs.betaUnlocked(this) || Prefs.betaUpdates(this)) {
-        val on = Prefs.betaUpdates(this)
-        val beta = ouiCard()
-        ouiRow(beta, "גרסאות בטא", sub = if (on) "מקבל גרסאות ניסיון" else "כבוי", on = on) {
-            Prefs.setBetaUpdates(this, !on)
-            Prefs.setSkippedVersion(this, "")
-            if (Prefs.enabled(this)) AlertService.reloadPush(this)
-            if (on) Prefs.setBetaUnlocked(this, false)   // כיבוי - האפשרות חוזרת להיות מוסתרת
-            else showUpdateCheck()
-            rebuild()
-        }
-        ouiAdd(body, beta)
-        ouiNote(body, "גרסאות לפני שהן משוחררות לכולם · מזהה מכשיר: ${Prefs.deviceCode(this)}")
-    }
 
     // מה חדש בגרסה המותקנת
     val news = ouiCard()

@@ -27,9 +27,11 @@ object TimeFormat {
      * שעה לשעון הגדול: הנקודתיים מורמות לאמצע גובה הספרות,
      * ואם נבחר - מהבהבות (חצי שנייה מוצגות, חצי שנייה שקופות, בלי שהשעה זזה)
      */
-    fun clock(c: Context, ms: Long): CharSequence {
-        val t = time(c, ms)
-        val hide = Prefs.blinkColon(c) && ms % 1000 >= 500   // חצי שנייה כן, חצי שנייה לא
+    fun clock(c: Context, ms: Long): CharSequence =
+        clockText(time(c, ms), Prefs.blinkColon(c) && ms % 1000 >= 500)   // חצי שנייה כן, חצי שנייה לא
+
+    /** השעון הגדול - משותף למסך הראשי ולמסך השבת: נקודתיים מורמות, ושקופות כש-hide */
+    fun clockText(t: String, hide: Boolean): CharSequence {
         val sp = android.text.SpannableString(t)
         t.forEachIndexed { i, ch ->
             if (ch != ':') return@forEachIndexed

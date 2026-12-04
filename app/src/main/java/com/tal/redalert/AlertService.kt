@@ -442,7 +442,7 @@ class AlertService : Service() {
     internal fun livePush(on: Boolean) {
         if (on) {
             if (updatePush != null) return
-            updatePush = UpdatePush(beta = { Prefs.betaUpdates(this) }, onPing = ::onUpdatePing).also { it.start() }
+            updatePush = UpdatePush(onPing = ::onUpdatePing).also { it.start() }
         } else {
             updatePush?.stop(); updatePush = null
         }

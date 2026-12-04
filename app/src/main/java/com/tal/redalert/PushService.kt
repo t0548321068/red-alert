@@ -29,6 +29,33 @@ class PushService : FirebaseMessagingService() {
                 }
             } finally { c.disconnect() }
         } catch (_: Exception) { null }
+        /** בדיקת השרת הראשי (עמוד הרשת): המקורות התקינים, ומתי הממסר שלח לו סימן אחרון (0 = לא ידוע). null - לא ענה */
+        class Status(val up: List<String>, val relayAt: Long)
+        fun checkStatus(): Status? = try {
+            val c = java.net.URL(STATUS_URL).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 5000; c.readTimeout = 5000; c.useCaches = false
+            try {
+                if (c.responseCode != 200) null else {
+                    val j = org.json.JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
+                    val arr = j.getJSONArray("up")
+                    // relayAt - לפי שעון השרת; מתורגם לשעון הטלפון לפי ההפרש בין השעונים
+                    val rel = j.optLong("relayAt", 0L)
+                    val skew = System.currentTimeMillis() - j.optLong("now", System.currentTimeMillis())
+                    Status(List(arr.length()) { arr.getString(it) }, if (rel > 0) rel + skew else 0L)
+                }
+            } finally { c.disconnect() }
+        } catch (_: Exception) { null }
+
+        /** בדיקת השרת המשני (Cloudflare): true - פעיל, false - בהמתנה, null - לא ענה */
+        fun checkSecondary(): Boolean? = try {
+            val c = java.net.URL("https://oref-proxy.t0548321068.workers.dev/health").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 5000; c.readTimeout = 5000; c.useCaches = false
+            try {
+                if (c.responseCode != 200) null
+                else org.json.JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }).optBoolean("active", false)
+            } finally { c.disconnect() }
+        } catch (_: Exception) { null }
+
         /** התרעה מהשרת: כותרת, יישובים, זמן (null = עכשיו), מקור, מזהה */
         data class PushAlert(val title: String, val areas: List<String>, val at: Long?, val src: String, val eid: String)
 
