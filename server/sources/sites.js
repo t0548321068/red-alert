@@ -46,13 +46,15 @@ const POLL = [
   ['redalertme', 'https://redalert.me/alerts/all', 'https://redalert.me', 3000, t => { const j = json(t); return Array.isArray(j) ? P.redalertme(j) : null; }],
 ];
 const lastPoll = {}, restUntil = {};
+// אתרים שחוסמים (403) כתובת עם פרמטר - בלי ?t= (redalert.me, דצמבר 2026)
+const NO_BUST = new Set(['redalertme']);
 function pollAll() {
   for (const [key, url, site, every, parse] of POLL) {
     if (Date.now() < (restUntil[key] || 0) || Date.now() - (lastPoll[key] || 0) < every) continue;
     lastPoll[key] = Date.now();
     once(key, async () => {
       try {
-        const t = await get(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), hdr(site));
+        const t = await get(NO_BUST.has(key) ? url : url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), hdr(site));
         const list = parse(t);
         if (!list) { fail(key, new Error('תשובה לא תקינה: ' + t.slice(0, 80))); return; }
         ok(key);
