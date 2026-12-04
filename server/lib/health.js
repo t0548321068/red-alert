@@ -19,14 +19,14 @@ function upList() {
 }
 
 const ALL_SOURCES = ['oref', 'history', 'archive', 'alertmap', 'wizzo', 'mivzaklive', 'rocketil', 'tzofar', 'tzevadom', 'threats', 'missileeye',
-  'tg:PikudHaOref_all', 'tg:tzevaadomm', 'tg:CumtaAlertsChannel', 'tg:Radar_Alerts', 'redalertil', 'attack', 'tg:red_color', 'rocketalert', 'tg:PikudHaOref_1', 'tg:PikudHaOref_2', 'tg:PikudHaOref_3', 'redalertme', 'kore'];
+  'tg:PikudHaOref_all', 'tg:tzevaadomm', 'tg:CumtaAlertsChannel', 'tg:Radar_Alerts', 'redalertil', 'attack', 'tg:red_color', 'rocketalert', 'tg:PikudHaOref_1', 'tg:PikudHaOref_2', 'tg:PikudHaOref_3', 'redalertme', 'kore', 'tzofarnow'];
 const SRC_NAMES = { oref: 'פיקוד העורף – חי', history: 'פיקוד העורף – היסטוריה', archive: 'פיקוד העורף – ארכיון',
   alertmap: 'פיקוד העורף – AlertMap', wizzo: 'פיקוד העורף – Wizzo', mivzaklive: 'פיקוד העורף – מבזק לייב', rocketil: 'פיקוד העורף – RocketLive',
   tzofar: 'צופר', tzevadom: 'צופר – צבע אדום מפה', threats: 'צופר – Threats', missileeye: 'MissileEye',
   'tg:PikudHaOref_all': 'טלגרם – פיקוד העורף', 'tg:tzevaadomm': 'טלגרם – צופר', 'tg:CumtaAlertsChannel': 'טלגרם – כומתה', 'tg:Radar_Alerts': 'טלגרם – רדאר',
   redalertil: 'טלגרם – RedAlert Live', attack: 'פיקוד העורף – Attack', 'tg:red_color': 'טלגרם – צבע אדום',
   rocketalert: 'פיקוד העורף – RocketAlert', 'tg:PikudHaOref_1': 'טלגרם – פיקוד העורף דרום', 'tg:PikudHaOref_2': 'טלגרם – פיקוד העורף מרכז', 'tg:PikudHaOref_3': 'טלגרם – פיקוד העורף צפון',
-  redalertme: 'צבע אדום (RedAlert)', kore: 'פיקוד העורף – כורה' };
+  redalertme: 'צבע אדום (RedAlert)', kore: 'פיקוד העורף – כורה', tzofarnow: 'צופר – התרעות פעילות' };
 const downSince = {}, alerted = {};
 function watchDown() {
   setInterval(() => {

@@ -239,4 +239,14 @@ function redalertme(arr, now = Date.now()) {
   return [...by.values()];
 }
 
-module.exports = { redalertme, rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
+/** צופר, ההתרעות הפעילות (api.tzevaadom.co.il/notifications): [{ notificationId, time (שניות), threat, isDrill, cities }] - כמו בחיבור החי */
+function tzofarNow(arr, now = Date.now()) {
+  if (!Array.isArray(arr)) return null;
+  return arr.map(d => {
+    const r = tzofar({ type: 'ALERT', data: d }, {});
+    if (!r || (d.time && now - d.time * 1000 > 120 * 1000)) return null;
+    return { id: String(d.notificationId || d.threat + '|' + d.time), ...r };
+  }).filter(Boolean);
+}
+
+module.exports = { tzofarNow, redalertme, rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
