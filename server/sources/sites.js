@@ -43,22 +43,32 @@ const POLL = [
   // צופר בבדיקה חוזרת (ההתרעות הפעילות) - דרך נוספת לצופר, אם החיבור החי נופל (דצמבר 2026)
   ['tzofarnow', 'https://api.tzevaadom.co.il/notifications', 'https://www.tzevaadom.co.il', 3000, t => P.tzofarNow(json(t))],
   // אפליקציית "צבע אדום" (redalert.me) - ההתרעות האחרונות, כולל מקדימות וסיום (דצמבר 2026)
-  ['redalertme', 'https://redalert.me/alerts/all', 'https://redalert.me', 3000, t => { const j = json(t); return Array.isArray(j) ? P.redalertme(j) : null; }],
+  // כתובות גיבוי של אותו שרת (מהקוד הפתוח של האפליקציה) - נחסמת אחת, עוברים לבאה
+  ['redalertme', ['https://redalert.me/alerts/all', 'https://api.redalert.me/alerts/all', 'https://api.tzevaadom.app/alerts/all', 'https://tzevaadom.app/alerts/all'], 'https://redalert.me', 3000, t => { const j = json(t); return Array.isArray(j) ? P.redalertme(j) : null; }],
 ];
 const lastPoll = {}, restUntil = {};
 // אתרים שחוסמים (403) כתובת עם פרמטר - בלי ?t= (redalert.me, דצמבר 2026)
 const NO_BUST = new Set(['redalertme']);
+const urlAt = {};
 function pollAll() {
   for (const [key, url, site, every, parse] of POLL) {
     if (Date.now() < (restUntil[key] || 0) || Date.now() - (lastPoll[key] || 0) < every) continue;
     lastPoll[key] = Date.now();
     once(key, async () => {
       try {
-        const t = await get(NO_BUST.has(key) ? url : url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), hdr(site));
-        const list = parse(t);
-        if (!list) { fail(key, new Error('תשובה לא תקינה: ' + t.slice(0, 80))); return; }
-        ok(key);
-        out(key, list);
+        // כמה כתובות לאותו מקור - מתחילים מזו שעבדה אחרונה
+        const urls = Array.isArray(url) ? url : [url], u = urls[(urlAt[key] || 0) % urls.length];
+        try {
+          const t = await get(NO_BUST.has(key) ? u : u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), hdr(site));
+          const list = parse(t);
+          if (!list) throw new Error('תשובה לא תקינה: ' + t.slice(0, 80));
+          ok(key);
+          out(key, list);
+        } catch (e) {
+          urlAt[key] = ((urlAt[key] || 0) + 1) % urls.length;
+          if (urlAt[key] === 0) { fail(key, e); restUntil[key] = Date.now() + 30 * 1000; }   // כל הכתובות נכשלו
+          else log(key + ': ' + u + ' לא עונה (' + e.message + ') - עוברים ל-' + urls[urlAt[key]]);
+        }
       } catch (e) { fail(key, e); restUntil[key] = Date.now() + 30 * 1000; }
     });
   }
