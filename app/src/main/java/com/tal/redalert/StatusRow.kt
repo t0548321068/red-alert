@@ -163,6 +163,7 @@ internal fun MainActivity.updateIndicators() {
     val net = network()
     // רשת: אייקון קבוע, מתחתיו סוג החיבור
     when {
+        netChecking -> setInd(netInd, R.drawable.ic_globe, "בודק…", C.BLUE)   // כפתור "בדיקה" בעמוד הרשת
         net == null -> setInd(netInd, R.drawable.ic_globe, "אין רשת", C.RED)
         net.first == "wifi" -> setInd(netInd, R.drawable.ic_globe, "Wi-Fi", if (net.second) C.GREEN else C.ORANGE)
         net.first == "cell" -> setInd(netInd, R.drawable.ic_globe, "נתונים", if (net.second) C.GREEN else C.ORANGE)
@@ -228,6 +229,21 @@ internal fun MainActivity.updateVerInd() {
     } else if (!up && verBlink != null) {
         verBlink?.cancel(); verBlink = null
         verInd.compoundDrawablesRelative[1]?.alpha = 255
+    }
+}
+
+/** אייקון הרשת מהבהב בזמן "בדיקה" בעמוד הרשת (כמו חיווי החיבור בבדיקת המקורות) */
+internal fun MainActivity.blinkNet(on: Boolean) {
+    if (on && netBlink == null) {
+        netBlink = android.animation.ObjectAnimator.ofFloat(netInd, "alpha", 1f, 0.25f).apply {
+            duration = 500
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            start()
+        }
+    } else if (!on && netBlink != null) {
+        netBlink?.cancel(); netBlink = null
+        netInd.alpha = 1f
     }
 }
 
@@ -320,7 +336,7 @@ private fun MainActivity.showNetworkInfoPage(redraw: () -> Unit, keep: (() -> Un
     // בזמן הבדיקה "בודק…" ליד כל שרת - לפחות 2 שניות
     button = "בדיקה" to { done ->
         val started = System.currentTimeMillis()
-        netChecking = true; redraw()
+        netChecking = true; updateIndicators(); blinkNet(true); redraw()
         Thread {
             val st = PushService.checkStatus()
             val sec = PushService.checkSecondary()
@@ -334,7 +350,7 @@ private fun MainActivity.showNetworkInfoPage(redraw: () -> Unit, keep: (() -> Un
                     .putBoolean("sec", sec != null).apply { if (sec != null) putLong("secAt", now) }
                     .apply { if (st != null && st.relayAt > 0) putLong("relAt", st.relayAt) }
                     .apply()
-                netChecking = false; redraw()
+                netChecking = false; blinkNet(false); updateIndicators(); redraw()
                 done()
             }, (2000 - (System.currentTimeMillis() - started)).coerceAtLeast(0))
         }.start()

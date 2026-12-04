@@ -648,7 +648,7 @@ class MainActivity : Activity() {
         ui.removeCallbacksAndMessages(null)
         pulseAnims.forEach { it.cancel() }
         verBlink?.cancel(); verBlink = null   // הבהובי שורת החיוויים - שלא יחזיקו את המסך הישן
-        srvBlink?.cancel(); srvBlink = null
+        srvBlink?.cancel(); srvBlink = null; netBlink?.cancel(); netBlink = null
         recentList = null; recentSegView = null
         shabbatScreen?.destroy(); shabbatScreen = null
         super.onDestroy()
@@ -730,6 +730,7 @@ class MainActivity : Activity() {
     internal var verBlink: android.animation.ValueAnimator? = null
     /** "מתחבר…" מהבהב עד שמתחבר */
     internal var srvBlink: android.animation.ObjectAnimator? = null
+    internal var netBlink: android.animation.ObjectAnimator? = null
     /** חיווי החיבור: הכיתוב והצבעים הנוכחיים (צבע שני = מתחלפים כל חצי שנייה) */
     internal var srvLabel = ""
     internal var srvColors: Pair<Int, Int?>? = null
