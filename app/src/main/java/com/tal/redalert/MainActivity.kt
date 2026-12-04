@@ -286,23 +286,8 @@ class MainActivity : Activity() {
         locInd = indicator(R.drawable.ic_location) { onLocationIndicator() }   // לחיצה: רענון מיקום
         srvInd = indicator(R.drawable.ic_antenna) { showSourcesInfo() }   // לחיצה: רשימת המקורות
         sndInd = indicator(R.drawable.ic_set_sound) { showSoundSettings() }   // לחיצה: הגדרות צלילים ורטט
-        // גרסה: 7 לחיצות מהירות - מציגות את מזהה המכשיר
-        var taps = 0; var lastTap = 0L
-        // לחיצה: חלון בדיקת העדכונים - בדיוק כמו "בדיקת עדכונים" בהגדרות.
-        // נפתח רגע אחרי הלחיצה האחרונה, כדי שאפשר יהיה ללחוץ 7 פעמים ברצף בלי שהחלון יסתיר את הכפתור
-        val openUpdates = Runnable { if (taps < 7) showUpdateCheck() }
-        verInd = indicator(R.drawable.ic_info) {
-            val now = System.currentTimeMillis()
-            val inSeries = now - lastTap < 1500
-            taps = if (inSeries) taps + 1 else 1
-            lastTap = now
-            ui.removeCallbacks(openUpdates)
-            ui.postDelayed(openUpdates, 600)
-            // מזהה המכשיר (למשל כדי להוסיף אותו לרשימת המכשירים שמקבלים הודעות תקלה)
-            if (taps == 7)
-                android.widget.Toast.makeText(this@MainActivity, "מזהה מכשיר: ${Prefs.deviceCode(this@MainActivity)}",
-                    android.widget.Toast.LENGTH_LONG).show()
-        }
+        // לחיצה על הגרסה: חלון בדיקת העדכונים - בדיוק כמו "בדיקת עדכונים" בהגדרות
+        verInd = indicator(R.drawable.ic_info) { showUpdateCheck() }
         updateVerInd()
         listOf(protInd, sndInd, netInd, locInd, srvInd, verInd).forEachIndexed { i, v ->
             if (i > 0) status.addView(View(this).apply { setBackgroundColor(C.LINE2) },
