@@ -26,7 +26,7 @@ async function serve(res, lat, lon) {
   let key = '';
   try { key = fs.readFileSync(path.join(__dirname, '..', 'openweather.key'), 'utf8').trim(); } catch (_) {}
   if (!key || !isFinite(lat) || !isFinite(lon)) return fail(503);
-  const ck = lat.toFixed(3) + ',' + lon.toFixed(3);   // ~100 מטר - שם השכונה נשאר מדויק
+  const ck = lat.toFixed(4) + ',' + lon.toFixed(4);   // ~11 מטר - כמו שם המקום (ב-100 מטר נשמר שם של נקודה אחרת במשבצת)
   const hit = wxCache.get(ck);
   if (hit && Date.now() - hit.at < 5 * 60 * 1000) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(hit.body); }
   const now = Date.now();
@@ -61,11 +61,54 @@ async function placeName(lat, lon) {
     const a = (JSON.parse(await get(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&lat=${lat}&lon=${lon}&accept-language=he`,
       { 'User-Agent': 'TzofarHerumServer/1.0 (t0548321068 red-alert)' })).address) || {};
     const city = ['city', 'town', 'village', 'municipality'].map(x => a[x]).find(x => x && !x.startsWith('מועצה אזורית'));   // מועצה אזורית = השטח שמסביב, לא המקום
-    const hood = ['neighbourhood', 'suburb', 'quarter', 'residential'].map(x => a[x]).find(x => x && x !== city);
+    let hood = ['neighbourhood', 'suburb', 'quarter', 'residential'].map(x => a[x]).find(x => x && x !== city);
+    // תת-שכונה ("פסגת זאב מערב") - לפי נקודת השכונה הקרובה ביותר, ולא לפי הרחוב (ראו nearestHood)
+    if (a.suburb && a.neighbourhood && a.neighbourhood !== a.suburb && a.neighbourhood.startsWith(a.suburb)) {
+      try { hood = nearestHood(lat, lon, a.suburb, await hoodNodes(lat, lon, a.suburb)) || hood; } catch (_) {}
+    }
     name = [hood, city].filter(Boolean).join(', ');
   } catch (_) {}
   if (name) { placeCache.set(k, name); if (placeCache.size > 5000) placeCache.delete(placeCache.keys().next().value); }
   return name;
 }
 
-module.exports = { serve };
+// ---- תת-שכונות: בחלק מהשכונות (למשל פסגת זאב מזרח / מערב) אין במפה גבולות - רק נקודה לכל תת-שכונה,
+// ו-OpenStreetMap משייך כל רחוב לאחת מהן לפי הרחוב כולו. ליד האמצע השם מתחלף בתזוזה קטנה של המיקום.
+// במקום זה: תת-השכונה שהנקודה שלה הכי קרובה למיקום עצמו ----
+const hoodCache = new Map();   // שם השכונה -> { at, nodes: [{ name, lat, lon }] }
+const SIDES = ['מזרח', 'מערב', 'צפון', 'דרום', 'מרכז'];
+async function hoodNodes(lat, lon, suburb) {
+  const c = hoodCache.get(suburb);
+  if (c && Date.now() - c.at < 24 * 3600 * 1000) return c.nodes;
+  // הנקודות של תת-השכונות ("<שכונה> מזרח" וכו') - מ-OpenStreetMap (Nominatim), פעם ביום לכל שכונה.
+  // לכל היותר פנייה אחת בשנייה (הכלל שלהם) - כמו בשם המקום
+  const nodes = [];
+  for (const side of SIDES) {
+    const wait = Math.max(0, nomNext - Date.now());
+    nomNext = Math.max(Date.now(), nomNext) + 1000;
+    if (wait) await new Promise(r => setTimeout(r, wait));
+    const r = JSON.parse(await get(`https://nominatim.openstreetmap.org/search?format=json&limit=3&accept-language=he&q=${encodeURIComponent(suburb + ' ' + side)}`,
+      { 'User-Agent': 'TzofarHerumServer/1.0 (t0548321068 red-alert)' }));
+    for (const e of r) {
+      const n = { name: e.name || '', lat: +e.lat, lon: +e.lon };
+      // רק נקודת שכונה בשם המדויק, ולא רחוקה (שם זהה בעיר אחרת)
+      if (e.type === 'neighbourhood' && n.name === suburb + ' ' + side && Math.hypot(n.lat - lat, n.lon - lon) < 0.05) { nodes.push(n); break; }
+    }
+  }
+  hoodCache.set(suburb, { at: Date.now(), nodes });
+  return nodes;
+}
+
+/** תת-השכונה הקרובה ביותר (מאותה שכונה) למיקום; null - אין */
+function nearestHood(lat, lon, suburb, nodes) {
+  let best = null, bd = Infinity;
+  const k = Math.cos(lat * Math.PI / 180);
+  for (const n of nodes || []) {
+    if (!n.name.startsWith(suburb) || n.name === suburb) continue;
+    const d = Math.hypot(n.lat - lat, (n.lon - lon) * k);
+    if (d < bd) { bd = d; best = n.name; }
+  }
+  return best;
+}
+
+module.exports = { serve, nearestHood };
