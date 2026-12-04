@@ -1,5 +1,5 @@
 // אתרי התרעות נוספים (דצמבר 2026): כל אחד מקור נפרד, בדיוק כמו צופר וטלגרם.
-// חיבור חי: tzevadom.com ו-attack.co.il (WebSocket), redalertil.live ו-rocketalert.live (SSE). בדיקה חוזרת: כל 3 שניות (רשימות אחרונות - כל 5).
+// חיבור חי: tzevadom.com, attack.co.il ו-malleralert.com (WebSocket), redalertil.live ו-rocketalert.live (SSE). בדיקה חוזרת: כל 3 שניות (רשימות אחרונות - כל 5).
 // חסימה / שגיאה - המקור נח 30 שניות, שלא ייחסם השרת. התרעה שכבר נשלחה (אותו מזהה) - לא שוב.
 const https = require('https');
 const WebSocket = require('ws');
@@ -168,12 +168,39 @@ function rocketalert() {
   req.on('error', e => { fail(key, e); again(); });
 }
 
+// ---- malleralert.com: socket.io (EIO4) על WebSocket (דצמבר 2026). רק התרעות מקדימות וסיומים - לאזעקה שלהם אין סוג איום ----
+function maller() {
+  const key = 'maller';
+  const ws = new WebSocket('wss://malleralert.com/socket.io/?EIO=4&transport=websocket', { headers: hdr('https://malleralert.com') });
+  let lastMsg = Date.now();
+  const alive = setInterval(() => {
+    if (Date.now() - lastMsg > 90 * 1000) { log('maller idle'); try { ws.terminate(); } catch (_) {} }
+  }, 20000);
+  ws.on('message', buf => {
+    lastMsg = Date.now();
+    const m = buf.toString();
+    if (m[0] === '0') return ws.send('40');                 // פתיחה -> מתחברים
+    if (m === '2') return ws.send('3');                     // ping -> pong
+    if (m.startsWith('40')) { setOpen(key, true); log('maller connected'); return; }
+    if (!m.startsWith('42')) return;
+    const j = json(m.slice(2)); if (!Array.isArray(j)) return;
+    const a = P.maller(j[0], j[1]); if (!a) return;
+    const now = Date.now();
+    out(key, [{ ...a, id: a.title + '|' + a.areas.slice().sort().join(',') + '|' + Math.floor(now / 60000), at: now }]);
+  });
+  let closed = false;
+  const again = () => { if (closed) return; closed = true; setOpen(key, false); clearInterval(alive); setTimeout(maller, 5000); };
+  ws.on('close', again);
+  ws.on('error', e => { fail(key, e); try { ws.terminate(); } catch (_) {} });
+}
+
 function start() {
   setInterval(pollAll, 1000);
   tzevadom();
   attack();
   redalertil();
   rocketalert();
+  maller();
 }
 
 module.exports = { start };

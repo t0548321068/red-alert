@@ -249,4 +249,16 @@ function tzofarNow(arr, now = Date.now()) {
   }).filter(Boolean);
 }
 
-module.exports = { tzofarNow, redalertme, rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
+
+// malleralert.com (socket.io): alert {type: alarm|warning, cities:[{name,coords}]} ו-release {cities}.
+// לאזעקה אין סוג איום - לא נכנסת. רק התרעה מקדימה (warning) וסיום (release).
+function maller(ev, d) {
+  if (!d || !Array.isArray(d.cities)) return null;
+  const areas = d.cities.map(c => typeof c === 'string' ? c : c && c.name).filter(Boolean).map(s => String(s).trim()).filter(Boolean);
+  if (!areas.length) return null;
+  if (ev === 'release') return { title: END, areas };
+  if (ev === 'alert' && d.type === 'warning') return { title: PRE, areas };
+  return null;
+}
+
+module.exports = { maller, tzofarNow, redalertme, rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
