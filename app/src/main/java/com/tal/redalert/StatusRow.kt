@@ -378,29 +378,37 @@ internal fun MainActivity.showNetworkInfo() = ouiPage("רשת",
 }
 
 /** לחיצה על חיווי השרת: רשימת המקורות ומצב כל אחד */
-internal fun MainActivity.showSourcesInfo() = ouiPage("מקורות התרעה",
+internal fun MainActivity.showSourcesInfo() {
+    var redraw: (() -> Unit)? = null
+    showSourcesInfoPage({ redraw?.invoke() }) { redraw = it }
+}
+
+private fun MainActivity.showSourcesInfoPage(redraw: () -> Unit, keep: (() -> Unit) -> Unit) = ouiPage("מקורות התרעה",
     // כפתור "בדיקה" (כמו בעמוד הרשת): שואל את השרת אילו מקורות תקינים. בזמן הבדיקה - "בודק…" וחיווי החיבור מהבהב בכחול
+    // השרת עונה מהר - "בודק…" מוצג לפחות 2 שניות, שיהיה אפשר לראות אותו
     button = "בדיקה" to { done ->
-        srcChecking = true; updateIndicators()
+        val started = System.currentTimeMillis()
+        srcChecking = true; updateIndicators(); redraw()
         Thread {
             val up = PushService.checkServer()
-            runOnUiThread {
+            ui.postDelayed({
                 val now = System.currentTimeMillis()
                 srvCheckAt = now; srvCheckUp = up
                 if (up != null) SourceHealth.viaServer(up, now)
                 getSharedPreferences("sources_check", android.content.Context.MODE_PRIVATE).edit().putLong("at", now).putBoolean("ok", up != null).apply()
-                srcChecking = false; updateIndicators()
+                srcChecking = false; updateIndicators(); redraw()
                 done()
-            }
+            }, (2000 - (System.currentTimeMillis() - started)).coerceAtLeast(0))
         }.start()
     }) { body, rebuild ->
+    keep(rebuild)
     val st = srvState(); val on = st.on; val srvOk = st.srvOk; val by = st.by
     val via = AlertService.viaMap(this)
     // כרטיס נפרד למעלה: כמה מקורות מחוברים (כולם ירוק, חלק כתום, אף אחד אדום), ומתחתיו הבדיקה האחרונה
     val sum = ouiCard()
     val upN = SourceHealth.upCount(); val all = SourceHealth.total()
-    ouiRow(sum, "מקורות מחוברים", end = if (srcChecking) "בודק…" else if (on) "$upN/$all" else "—",
-        endColor = if (srcChecking) C.BLUE else if (!on) C.MUTED else if (upN == all) C.GREEN else if (upN > 0) C.ORANGE else C.RED)
+    ouiRow(sum, "מקורות מחוברים", end = if (on) "$upN/$all" else "—",
+        endColor = if (!on) C.MUTED else if (upN == all) C.GREEN else if (upN > 0) C.ORANGE else C.RED)
     ouiDivider(sum)
     val chk = getSharedPreferences("sources_check", android.content.Context.MODE_PRIVATE)
     val at = chk.getLong("at", 0L)
@@ -415,6 +423,7 @@ internal fun MainActivity.showSourcesInfo() = ouiPage("מקורות התרעה",
         if (i > 0) ouiDivider(list)
         val (label, color) = when {
             !on -> "כבוי" to C.MUTED
+            srcChecking -> "בודק…" to C.BLUE   // כפתור "בדיקה" רץ - בכל מקור ברשימה
             SourceHealth.isUp(k) -> "מחובר" to C.GREEN
             SourceHealth.connecting(k) -> "מתחבר…" to C.ORANGE
             else -> "מנותק" to C.RED
