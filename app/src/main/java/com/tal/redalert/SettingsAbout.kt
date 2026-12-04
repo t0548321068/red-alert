@@ -29,6 +29,9 @@ internal fun MainActivity.showUpdates() = ouiPage("עדכונים",
     val checkedAt = Prefs.lastUpdateCheck(this).takeIf { it > 0 }?.let {
         java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(it)) } ?: "עוד לא"
     ouiRow(ver, "בדיקה אחרונה", end = checkedAt, endColor = C.MUTED)
+    ouiDivider(ver)
+    // מזהה המכשיר - למשל כדי להוסיף טלפון לרשימת המכשירים שמקבלים הודעות תקלה
+    ouiRow(ver, "מזהה מכשיר", end = Prefs.deviceCode(this), endColor = C.MUTED)
     ouiAdd(body, ver)
     ouiNote(body, "מהעדכון השני ההתקנה אוטומטית, בלי ללחוץ על \"התקן\"")
 
