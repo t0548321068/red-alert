@@ -748,6 +748,8 @@ class MainActivity : Activity() {
     internal var srvCheckUp: List<String>? = null
     /** כפתור "בדיקה" בעמוד המקורות רץ עכשיו - חיווי החיבור מהבהב בכחול */
     internal var srcChecking = false
+    /** כפתור "בדיקה" בעמוד הרשת רץ עכשיו */
+    internal var netChecking = false
 
     internal var testSpeaker: Speaker? = null
 

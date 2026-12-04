@@ -306,24 +306,45 @@ private fun MainActivity.liveRefresh(body: LinearLayout, rebuild: () -> Unit) {
     ui.postDelayed(live, 1000)
 }
 
-/** לחיצה על חיווי הרשת: עמוד הרשת - סוג החיבור, השרת, מקור הבדיקה ושרשרת הגיבוי, עם כפתור בדיקה */
-internal fun MainActivity.showNetworkInfo() = ouiPage("רשת",
+/** לחיצה על חיווי הרשת: עמוד הרשת - החיבור, תקינות כל השרתים (עם כפתור בדיקה) ושרשרת הגיבוי */
+internal fun MainActivity.showNetworkInfo() {
+    var redraw: (() -> Unit)? = null
+    showNetworkInfoPage({ redraw?.invoke() }) { redraw = it }
+}
+
+/** תוצאות הבדיקה האחרונה של השרתים (כפתור "בדיקה" בעמוד הרשת) */
+private fun MainActivity.netCheck() = getSharedPreferences("servers_check", android.content.Context.MODE_PRIVATE)
+
+private fun MainActivity.showNetworkInfoPage(redraw: () -> Unit, keep: (() -> Unit) -> Unit) = ouiPage("רשת",
+    // "בדיקה": השרת הראשי והשרת המשני ישירות מהטלפון, הממסר דרך השרת הראשי (הטלפון לא מגיע לממסר בבית).
+    // בזמן הבדיקה "בודק…" ליד כל שרת - לפחות 2 שניות
     button = "בדיקה" to { done ->
+        val started = System.currentTimeMillis()
+        netChecking = true; redraw()
         Thread {
-            val up = PushService.checkServer()
-            runOnUiThread {
-                srvCheckAt = System.currentTimeMillis(); srvCheckUp = up
-                // השרת ענה - מצב המקורות שלו מוצג מיד (סימן החיים שהוא שולח מגיע דרך Firebase)
-                if (up != null) SourceHealth.viaServer(up, srvCheckAt)
+            val st = PushService.checkStatus()
+            val sec = PushService.checkSecondary()
+            ui.postDelayed({
+                val now = System.currentTimeMillis()
+                val up = st?.up
+                srvCheckAt = now; srvCheckUp = up
+                if (up != null) SourceHealth.viaServer(up, now)
+                netCheck().edit().putLong("at", now)
+                    .putBoolean("prim", st != null).apply { if (st != null) putLong("primAt", now) }
+                    .putBoolean("sec", sec != null).apply { if (sec != null) putLong("secAt", now) }
+                    .apply { if (st != null && st.relayAt > 0) putLong("relAt", st.relayAt) }
+                    .apply()
+                netChecking = false; redraw()
                 done()
-            }
+            }, (2000 - (System.currentTimeMillis() - started)).coerceAtLeast(0))
         }.start()
     }) { body, rebuild ->
+    keep(rebuild)
     val st = srvState(); val on = st.on; val hb = st.hb; val srvOk = st.srvOk; val by = st.by
-    // הבדיקה האחרונה (כפתור) נכשלה ואין סימן חיים חדש יותר
-    val checkFailed = srvCheckAt > hb && srvCheckUp == null
+    val chk = netCheck()
+    val now = System.currentTimeMillis()
+    // 1. החיבור, ומתחתיו הבדיקה האחרונה (תאריך משמאל ושעה מימין, כמו בכל האפליקציה)
     val sum = ouiCard()
-    // 0. סוג החיבור (מה שהופיע קודם בהודעה הקצרה)
     val net = network()
     val (netLabel, netColor) = when {
         net == null -> "אין רשת" to C.RED
@@ -334,42 +355,72 @@ internal fun MainActivity.showNetworkInfo() = ouiPage("רשת",
     }
     ouiRow(sum, "חיבור", end = netLabel, endColor = netColor)
     ouiDivider(sum)
-    // 1. שרת התרעות
-    val (srvLabel, srvColor) = when {
-        !on -> "כבוי" to C.MUTED
-        checkFailed -> "לא עונה" to C.RED
-        srvOk || (srvCheckUp != null && srvCheckAt > hb) -> "מחובר" to C.GREEN
-        st.connecting -> "מתחבר…" to C.ORANGE
-        else -> "מנותק" to C.RED
-    }
-    // סימן החיים האחרון - גם תשובה לכפתור "בדיקה"
-    val seen = maxOf(hb, if (srvCheckUp != null) srvCheckAt else 0L)
-    ouiRow(sum, "שרת התרעות", sub = if (seen > 0) "סימן חיים ${agoText(seen)}" else "עוד לא התקבל סימן חיים",
-        subColor = C.MUTED, end = srvLabel, endColor = srvColor)
-    ouiDivider(sum)
-    // 2. מקור הבדיקה: השרת הראשי / המשני / הממסר בבית, או הטלפון עצמו
-    val byName = when (by) { "secondary" -> "שרת משני (Cloudflare)"; "relay" -> "ממסר"; else -> "שרת ראשי (Oracle)" }
-    ouiRow(sum, "מקור הבדיקה", end = if (!on) "—" else if (srvOk) byName else if (st.connecting) "טלפון (זמנית)" else "טלפון",
-        endColor = if (!on) C.MUTED else if (srvOk && by == "primary") C.GREEN else C.ORANGE)
-    ouiDivider(sum)
-    // 3. בדיקה אחרונה
-    val last = maxOf(SourceHealth.lastAny(), hb, srvCheckAt)
-    ouiRow(sum, "בדיקה אחרונה", end = if (on) agoText(last) else "—", endColor = C.MUTED)
+    val at = chk.getLong("at", 0L)
+    ouiRow(sum, "בדיקה אחרונה", end = if (at > 0) java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(at)) else "—",
+        endColor = C.MUTED)
     ouiAdd(body, sum)
+    // 2. תקינות השרתים: כל שרת - תקין / לא עונה, ומתי התקבל ממנו סימן חיים אחרון
+    val hc = ouiCard()
+    hc.addView(text("תקינות השרתים", 16f, C.TEXT).apply { setPadding(dp(18), dp(14), dp(18), dp(4)) })
+    fun health(title: String, last: Long, ok: Boolean, first: Boolean = false) {
+        if (!first) ouiDivider(hc)
+        val (l, c) = when {
+            netChecking -> "בודק…" to C.BLUE
+            last == 0L -> "—" to C.MUTED
+            ok -> "תקין" to C.GREEN
+            else -> "לא עונה" to C.RED
+        }
+        ouiRow(hc, title, sub = if (last > 0) "סימן חיים ${agoText(last)}" else "עוד לא התקבל סימן חיים", subColor = C.MUTED, end = l, endColor = c)
+    }
+    val fresh = 3 * 60 * 1000L
+    // ראשי: תשובה לבדיקה, או סימן חיים שהוא שלח
+    val primAt = maxOf(chk.getLong("primAt", 0L), if (by == "primary") hb else 0L)
+    val lastCheckFailed = at > 0 && !chk.getBoolean("prim", true) && at > primAt
+    health("שרת ראשי (Oracle)", primAt, !lastCheckFailed && (now - primAt < Config.serverStaleMs), first = true)
+    // משני: תשובה לבדיקה, או מה שהשרת הראשי דיווח עליו בסימן החיים (הוא בודק אותו כל דקה)
+    val secAt = maxOf(chk.getLong("secAt", 0L), if (st.secSt == "standby" || st.secSt == "active") hb else 0L)
+    val secFailed = at > 0 && !chk.getBoolean("sec", true) && at > secAt
+    health("שרת משני (Cloudflare)", secAt, !secFailed && (now - secAt < Config.serverStaleMs))
+    // ממסר: מתי שלח לשרת הראשי סימן (מהבדיקה), או מצבו בסימן החיים
+    val relAt = maxOf(chk.getLong("relAt", 0L), if (st.relSt == "standby" || st.relSt == "active") hb else 0L)
+    health("ממסר צופר", relAt, now - relAt < maxOf(fresh, Config.serverStaleMs) && st.relSt != "off")
+    // שרת התרעות: סימן החיים שמגיע לטלפון (דרך Firebase) - הדרך שבה ההתרעות מגיעות
+    health("שרת התרעות", hb, srvOk)
+    ouiAdd(body, hc)
     if (!on) ouiNote(body, "ההאזנה כבויה")
     else ouiNote(body, if (srvOk) "השרת בודק את כל המקורות כל כמה שניות ושולח לטלפון רק כשיש התרעה – חוסך סוללה"
         else "כשהשרת לא זמין, הטלפון בודק את המקורות בעצמו")
-    // שרשרת הגיבוי: ראשי ← משני ← ממסר ← הטלפון
+    // 3. שרשרת הגיבוי: ראשי ← משני ← ממסר ← הטלפון
     if (on) {
         val ch = ouiCard()
         ch.addView(text("שרשרת הגיבוי", 16f, C.TEXT).apply { setPadding(dp(18), dp(14), dp(18), dp(4)) })
         fun stl(s: String) = when (s) { "active" -> "פעיל" to C.ORANGE; "standby" -> "בהמתנה" to C.GREEN; "down" -> "לא עונה" to C.RED; "off" -> "לא מחובר" to C.MUTED; else -> "—" to C.MUTED }
+        // פיקוד העורף (חי / היסטוריה / ארכיון) שמגיע לשרת הראשי דרך המשני או דרך הממסר
+        val via = AlertService.viaMap(this)
+        val orefVia = listOf("oref", "history", "archive").mapNotNull { via[it] }.toSet()
+        val orefCf = srvOk && by == "primary" && "cf" in orefVia
+        val orefRelay = srvOk && by == "primary" && "relay" in orefVia
         val p = if (srvOk && by == "primary") "פעיל" to C.GREEN else "לא עונה" to C.RED
-        val s2 = if (srvOk && by == "secondary") "פעיל" to C.ORANGE else if (by == "relay") "לא עונה" to C.RED else stl(st.secSt)
-        val r3 = if (srvOk && by == "relay") "פעיל" to C.ORANGE else stl(st.relSt)
+        val s2 = when {
+            srvOk && by == "secondary" -> "פעיל" to C.ORANGE
+            by == "relay" -> "לא עונה" to C.RED
+            orefCf -> "פעיל לפיקוד העורף" to C.ORANGE
+            else -> stl(st.secSt)
+        }
+        val r3 = when {
+            srvOk && by == "relay" -> "פעיל" to C.ORANGE
+            orefRelay -> "פעיל לפיקוד העורף" to C.ORANGE
+            else -> stl(st.relSt)
+        }
+        // שורה נוספת: גם כשהוא מעביר את פיקוד העורף - הוא עדיין בהמתנה כגיבוי לשרת הראשי
+        fun standbyLine(s: String) = if (s == "standby" || s == "active") "גיבוי לשרת הראשי: בהמתנה" else "גיבוי לשרת הראשי: ${stl(s).first}"
         ouiRow(ch, "1. שרת ראשי (Oracle)", end = p.first, endColor = p.second); ouiDivider(ch)
-        ouiRow(ch, "2. שרת משני (Cloudflare)", sub = "נכנס כשהראשי לא עונה", subColor = C.MUTED, end = s2.first, endColor = s2.second); ouiDivider(ch)
-        ouiRow(ch, "3. ממסר בבית", sub = "נכנס כששני השרתים לא עונים", subColor = C.MUTED, end = r3.first, endColor = r3.second); ouiDivider(ch)
+        ouiRow(ch, "2. שרת משני (Cloudflare)",
+            sub = if (orefCf) "מעביר עכשיו את פיקוד העורף לשרת הראשי\n${standbyLine(st.secSt)}" else "נכנס כשהראשי לא עונה",
+            subColor = C.MUTED, end = s2.first, endColor = s2.second); ouiDivider(ch)
+        ouiRow(ch, "3. ממסר בבית",
+            sub = if (orefRelay) "מעביר עכשיו את פיקוד העורף לשרת הראשי\n${standbyLine(st.relSt)}" else "נכנס כששני השרתים לא עונים",
+            subColor = C.MUTED, end = r3.first, endColor = r3.second); ouiDivider(ch)
         ouiRow(ch, "4. הטלפון הזה", sub = if (srvOk) "לא בודק בעצמו – חוסך סוללה" else "בודק את המקורות בעצמו",
             subColor = C.MUTED, end = if (srvOk) "בהמתנה" else "פעיל", endColor = if (srvOk) C.GREEN else C.ORANGE)
         ouiAdd(body, ch)
