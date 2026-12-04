@@ -237,3 +237,11 @@ test('פוש פיקוד העורף: מקדימה, אזעקה, סיום, ישנה
 });
 
 test('oref-map: תשובה ריקה', () => { assert.deepEqual(P.orefAny('[]'), []); });
+
+test('פוש RedAlert: אזעקה, מקדימה, יציאה מהמרחב, בדיקה', () => {
+  assert.deepEqual(P.redalertPush({ id: '1', type: 'alert', threat: 'missiles', cities: 'נהריה|שלומי' }), { id: '1', title: P.THREATS[0], areas: ['נהריה', 'שלומי'] });
+  assert.equal(P.redalertPush({ id: '2', type: 'alert', threat: 'earlyWarning', cities: 'נהריה' }).title, P.PRE);
+  assert.equal(P.redalertPush({ id: '3', type: 'alert', threat: 'earlyWarning', leaveShelter: '1', cities: 'נהריה' }).title, P.END);
+  assert.equal(P.redalertPush({ id: '4', type: 'test', threat: 'missiles', cities: 'נהריה' }), null);
+  assert.equal(P.redalertPush({ id: '5', type: 'alert', threat: 'missilesDrill', cities: 'נהריה' }), null);
+});

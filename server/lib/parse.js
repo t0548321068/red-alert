@@ -288,4 +288,13 @@ function orefPush(m, cityMap, now = Date.now(), maxAgeMs = 120 * 1000) {
   return { id, title, areas, at: Number.isFinite(at) ? at : now };
 }
 
-module.exports = { orefCityMap, orefPush, maller, tzofarNow, redalertme, rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
+/** הפוש של אפליקציית "צבע אדום" (RedAlert, Pushy, נושא all): { id, type: alert|test..., threat, cities: "א|ב", leaveShelter } */
+function redalertPush(m) {
+  if (!m || typeof m !== 'object' || (m.type !== 'alert' && m.type !== 'secondary_alert')) return null;
+  const title = String(m.leaveShelter) === '1' ? END : RA_THREAT[m.threat];   // תרגילים והודעות מערכת - לא
+  const areas = [...new Set(String(m.cities || '').split('|').map(x => x.trim()).filter(Boolean))];
+  if (!title || !areas.length) return null;
+  return { id: String(m.id || (m.threat + '|' + areas.join(','))), title, areas };
+}
+
+module.exports = { redalertPush, orefCityMap, orefPush, maller, tzofarNow, redalertme, rocketalert, redColor, attack, orefAny, tzevadom, rocketil, mivzak, threats, redalertil, NOT_AREA, THREATS, PRE, END, decodeHtml, telegram, tzofar, orefLive, archiveRows, historyGroups, fresh, chunks, DEDUP_MS };
