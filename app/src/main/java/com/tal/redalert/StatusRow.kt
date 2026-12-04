@@ -182,6 +182,7 @@ internal fun MainActivity.updateIndicators() {
     data class S(val label: String, val c1: Int, val c2: Int? = null, val blink: Boolean = false)
     val s = when {
         !Prefs.enabled(this) -> S("לא מחובר", C.MUTED)
+        srcChecking -> S("בודק…", C.BLUE, blink = true)   // כפתור "בדיקה" בעמוד המקורות
         AlertService.serverOk(this) -> when {
             up >= all -> S("מחובר", C.GREEN)
             AlertService.serverSourcesConnecting(this) -> S("מתחבר…", C.GREEN, blink = true)
@@ -377,17 +378,41 @@ internal fun MainActivity.showNetworkInfo() = ouiPage("רשת",
 }
 
 /** לחיצה על חיווי השרת: רשימת המקורות ומצב כל אחד */
-internal fun MainActivity.showSourcesInfo() = ouiPage("מקורות התרעה") { body, rebuild ->
+internal fun MainActivity.showSourcesInfo() = ouiPage("מקורות התרעה",
+    // כפתור "בדיקה" (כמו בעמוד הרשת): שואל את השרת אילו מקורות תקינים. בזמן הבדיקה - "בודק…" וחיווי החיבור מהבהב בכחול
+    button = "בדיקה" to { done ->
+        srcChecking = true; updateIndicators()
+        Thread {
+            val up = PushService.checkServer()
+            runOnUiThread {
+                val now = System.currentTimeMillis()
+                srvCheckAt = now; srvCheckUp = up
+                if (up != null) SourceHealth.viaServer(up, now)
+                getSharedPreferences("sources_check", MODE_PRIVATE).edit().putLong("at", now).putBoolean("ok", up != null).apply()
+                srcChecking = false; updateIndicators()
+                done()
+            }
+        }.start()
+    }) { body, rebuild ->
     val st = srvState(); val on = st.on; val srvOk = st.srvOk; val by = st.by
-    val list = ouiCard()
     val via = AlertService.viaMap(this)
-    // בראש הרשימה: כמה מקורות מחוברים - המספר בצבע: כולם ירוק, חלק כתום, אף אחד אדום
+    // כרטיס נפרד למעלה: כמה מקורות מחוברים (כולם ירוק, חלק כתום, אף אחד אדום), ומתחתיו הבדיקה האחרונה
+    val sum = ouiCard()
     val upN = SourceHealth.upCount(); val all = SourceHealth.total()
-    ouiRow(list, "מקורות מחוברים", end = if (on) "$upN/$all" else "—",
-        endColor = if (!on) C.MUTED else if (upN == all) C.GREEN else if (upN > 0) C.ORANGE else C.RED)
-    SourceHealth.keys().forEach { k ->
+    ouiRow(sum, "מקורות מחוברים", end = if (srcChecking) "בודק…" else if (on) "$upN/$all" else "—",
+        endColor = if (srcChecking) C.BLUE else if (!on) C.MUTED else if (upN == all) C.GREEN else if (upN > 0) C.ORANGE else C.RED)
+    ouiDivider(sum)
+    val chk = getSharedPreferences("sources_check", MODE_PRIVATE)
+    val at = chk.getLong("at", 0L)
+    // תאריך משמאל ושעה מימין, כמו בכל האפליקציה
+    ouiRow(sum, "בדיקה אחרונה", sub = if (at > 0 && !chk.getBoolean("ok", true)) "השרת לא ענה" else "", subColor = C.RED,
+        end = if (at > 0) java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(at)) else "—",
+        endColor = C.MUTED)
+    ouiAdd(body, sum)
+    val list = ouiCard()
+    SourceHealth.keys().forEachIndexed { i, k ->
         val name = SourceHealth.name(k)
-        ouiDivider(list)
+        if (i > 0) ouiDivider(list)
         val (label, color) = when {
             !on -> "כבוי" to C.MUTED
             SourceHealth.isUp(k) -> "מחובר" to C.GREEN

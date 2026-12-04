@@ -746,6 +746,8 @@ class MainActivity : Activity() {
     /** תוצאת "בדוק את השרתים" האחרונה: מתי, ואילו מקורות תקינים בשרת (null = השרת לא ענה) */
     internal var srvCheckAt = 0L
     internal var srvCheckUp: List<String>? = null
+    /** כפתור "בדיקה" בעמוד המקורות רץ עכשיו - חיווי החיבור מהבהב בכחול */
+    internal var srcChecking = false
 
     internal var testSpeaker: Speaker? = null
 
