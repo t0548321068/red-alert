@@ -47,7 +47,8 @@ async function serve(res, lat, lon) {
 const placeCache = new Map();
 let nomNext = 0;
 async function placeName(lat, lon) {
-  const k = lat.toFixed(3) + ',' + lon.toFixed(3);
+  // זוכרים שם לכל ~11 מטר (4 ספרות). קודם 3 ספרות (~110 מטר) - ליד גבול בין שכונות נשמר שם של נקודה אחרת במשבצת
+  const k = lat.toFixed(4) + ',' + lon.toFixed(4);
   if (placeCache.has(k)) return placeCache.get(k);
   // OpenStreetMap: לכל היותר פנייה אחת בשנייה (הכלל שלהם). תור ארוך מדי - בלי שם הפעם
   const now = Date.now(), wait = Math.max(0, nomNext - now);
@@ -56,7 +57,8 @@ async function placeName(lat, lon) {
   if (wait) await new Promise(r => setTimeout(r, wait));
   let name = '';
   try {
-    const a = (JSON.parse(await get(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&lat=${lat}&lon=${lon}&accept-language=he`,
+    // רמת פירוט 17 - כמו שהטלפון שאל לפני שהשם עבר לשרת (ב-18 חזרה לפעמים השכונה הסמוכה)
+    const a = (JSON.parse(await get(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&lat=${lat}&lon=${lon}&accept-language=he`,
       { 'User-Agent': 'TzofarHerumServer/1.0 (t0548321068 red-alert)' })).address) || {};
     const city = ['city', 'town', 'village', 'municipality'].map(x => a[x]).find(x => x && !x.startsWith('מועצה אזורית'));   // מועצה אזורית = השטח שמסביב, לא המקום
     const hood = ['neighbourhood', 'suburb', 'quarter', 'residential'].map(x => a[x]).find(x => x && x !== city);
