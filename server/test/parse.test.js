@@ -212,3 +212,10 @@ test('צופר notifications: התרעה, בלי תרגיל וישנה', () => {
   assert.deepEqual(P.tzofarNow([], now), []);
   assert.equal(P.tzofarNow(undefined, now), null);
 });
+
+test('malleralert: רק מקדימה וסיום', () => {
+  assert.equal(P.maller('alert', { type: 'alarm', cities: [{ name: 'שדרות' }] }), null);
+  assert.deepEqual(P.maller('alert', { type: 'warning', cities: [{ name: 'ירושלים - צפון', coords: [31.8, 35.2] }] }), { title: P.PRE, areas: ['ירושלים - צפון'] });
+  assert.deepEqual(P.maller('release', { cities: ['שדרות', { name: 'איבים' }] }), { title: P.END, areas: ['שדרות', 'איבים'] });
+  assert.equal(P.maller('release', { cities: [] }), null);
+});
