@@ -19,9 +19,15 @@ object SourceHealth {
         "rocketil" to "פיקוד העורף – RocketLive",
         "attack" to "פיקוד העורף – Attack",
         "rocketalert" to "פיקוד העורף – RocketAlert",
+        "orefpush" to "פיקוד העורף – פוש האפליקציה",
+        "orefmap" to "פיקוד העורף – oref-map",
+        "kore" to "פיקוד העורף – כורה",
         "tzofar" to "צופר (push)",
         "tzevadom" to "צופר – צבע אדום מפה",
         "threats" to "צופר – Threats",
+        "tzofarnow" to "צופר – התרעות פעילות",
+        "redalertme" to "צבע אדום (RedAlert)",
+        "maller" to "\u200FMallerAlert (מקדימות וסיומים)",
         "missileeye" to "\u200FMissileEye",   // סימן מימין לשמאל - שם שמתחיל באנגלית מוצג בימין כמו כל השאר
         "tg:PikudHaOref_all" to "טלגרם – פיקוד העורף",
         "tg:PikudHaOref_1" to "טלגרם – פיקוד העורף דרום",
@@ -31,7 +37,8 @@ object SourceHealth {
         "tg:CumtaAlertsChannel" to "טלגרם – כומתה",
         "tg:Radar_Alerts" to "טלגרם – רדאר",
         "tg:red_color" to "טלגרם – צבע אדום",
-        "redalertil" to "טלגרם – RedAlert Live"
+        "redalertil" to "טלגרם – RedAlert Live",
+        "tg:orefclick" to "טלגרם – פאץ'"
     )
 
     /**
@@ -39,7 +46,8 @@ object SourceHealth {
      * כשאין סימן חיים מהשרת - לא נספרים ולא מוצגים (אחרת תמיד "חלק מהמקורות")
      */
     private val SERVER_ONLY = setOf("alertmap", "wizzo", "mivzaklive", "rocketil", "tzevadom", "threats", "missileeye", "redalertil",
-        "attack", "rocketalert", "tg:red_color", "tg:PikudHaOref_1", "tg:PikudHaOref_2", "tg:PikudHaOref_3")
+        "attack", "rocketalert", "tg:red_color", "tg:PikudHaOref_1", "tg:PikudHaOref_2", "tg:PikudHaOref_3",
+        "orefpush", "orefmap", "kore", "tzofarnow", "redalertme", "maller", "tg:orefclick")
     private fun serverFresh() = System.currentTimeMillis() - serverAt < Config.serverStaleMs
     /** המקורות שנספרים עכשיו: הכול כשהשרת מחובר, בלי אלה של השרת כשהטלפון בודק לבד */
     fun keys(): List<String> = if (serverFresh()) NAMES.keys.toList() else NAMES.keys.filter { it !in SERVER_ONLY }
