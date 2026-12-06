@@ -100,6 +100,8 @@ class RelayService : Service() {
                 // סימן חיים לטלפונים כל 10 דקות - שלא יעברו לבדוק בעצמם
                 if (System.currentTimeMillis() - hbAt > 10 * 60_000) { hbAt = System.currentTimeMillis(); Relay.heartbeat(this) }
             }
+            // זמני שבת: השרת ביקש לטעון מעתים לבינה מהבית (בהמתנה בלבד - לא כשהממסר שולח התרעות)
+            if (!Relay.active && Relay.itimPaths.isNotEmpty() && !Relay.itimBusy) { Relay.itimBusy = true; Thread { Relay.loadItim(this) }.start() }
             // השרת עובד אבל לא מגיע לפיקוד העורף - מעבירים אליו את פיקוד העורף מהבית
             if (!Relay.active && Relay.feed) {
                 for (s in Relay.feedSources) {
