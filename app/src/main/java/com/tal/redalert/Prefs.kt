@@ -545,6 +545,31 @@ object Prefs {
     private fun timesJson(e: Entry) = JSONObject().also { o -> e.times.forEach { (k, v) -> o.put(k, v) } }
     private fun timesOf(o: JSONObject?): Map<String, Long> = o?.keys()?.asSequence()?.associateWith { o.optLong(it) } ?: emptyMap()
 
+    /**
+     * פעם אחת: מוחקים את ההתרעות השגויות מ-6.12.2026 19:03–19:05 (תקלה בשרת המשני - הודעות טלגרם ישנות נשלחו כחדשות).
+     * בדקות האלה לא היו התרעות אמיתיות. מ"שלי" ומהפיד
+     */
+    internal const val FALSE_FROM = 1796576580000L   // 6.12.2026 19:03:00 שעון ישראל
+    internal const val FALSE_TO = 1796576700000L     // 6.12.2026 19:05:00
+    /** הרשימה השמורה (JSON) בלי הרשומות מהדקות האלה. נבדק בבדיקות */
+    internal fun withoutFalse0612(raw: String): String {
+        val arr = try { JSONArray(raw) } catch (_: Exception) { return raw }
+        val out = JSONArray()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            if (o.optLong("ts") in FALSE_FROM until FALSE_TO) continue
+            out.put(o)
+        }
+        return out.toString()
+    }
+    @Synchronized
+    fun purgeFalse0612Once(c: Context) {
+        if (sp(c).getBoolean("purge0612", false)) return
+        val e = sp(c).edit()
+        for (k in listOf("history", "feed")) sp(c).getString(k, null)?.let { e.putString(k, withoutFalse0612(it)) }
+        e.putBoolean("purge0612", true).apply()
+    }
+
     /** פעם אחת (דצמבר 2026): "שלי" מתחיל מאפס - רק מה שהטלפון יקבל מעכשיו */
     fun resetMineOnce(c: Context) {
         if (sp(c).getBoolean("mineReset1", false)) return

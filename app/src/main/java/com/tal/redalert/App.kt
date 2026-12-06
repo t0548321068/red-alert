@@ -15,5 +15,6 @@ open class App : Application() {
         super.onCreate()
         Reporter.install(this)   // קריסה - נשמרת ונשלחת לשרת
         DataFiles.init(this)
+        Prefs.purgeFalse0612Once(this)   // ההתרעות השגויות מ-6.12.2026 19:03 - פעם אחת
     }
 }
