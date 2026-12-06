@@ -88,6 +88,8 @@ class PushService : FirebaseMessagingService() {
 
     override fun onMessageReceived(msg: RemoteMessage) {
         val d = msg.data
+        // השבתה זמנית: רק הודעות מהאתר - בלי התרעות, סימני חיים ובדיקות
+        if (Off.ON) { if (d["type"] == "msg") showMessage(d["text"] ?: return); return }
         if (d["type"] == "hb") {   // סימן חיים מהשרת + אילו מקורות תקינים אצלו
             AlertService.onServerHeartbeat(this, (d["up"] ?: "").split(',').filter { it.isNotEmpty() }, d["cn"] == "1",
                 d["by"] ?: "primary", d["sec"] ?: "", d["rel"] ?: "", d["vi"] ?: "")

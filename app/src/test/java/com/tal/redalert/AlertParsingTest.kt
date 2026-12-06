@@ -170,4 +170,16 @@ class AlertParsingTest {
         assertNull(TzofarSource.messageOf(tz("SYSTEM_MESSAGE", JSONObject().put("instructionType", 7)
             .put("citiesIds", JSONArray().put(2)))) { cities[it] })
     }
+
+    @Test fun purgeRemovesOnlyFalseAlertsOf0612() {
+        val raw = JSONArray()
+            .put(JSONObject().put("title", "האירוע הסתיים").put("ts", 1796576616000L))
+            .put(JSONObject().put("title", "ירי רקטות וטילים").put("ts", 1796576615000L))
+            .put(JSONObject().put("title", "ירי רקטות וטילים").put("ts", 1796576579999L))
+            .put(JSONObject().put("title", "ירי רקטות וטילים").put("ts", 1796576700000L)).toString()
+        val out = JSONArray(Prefs.withoutFalse0612(raw))
+        assertEquals(2, out.length())
+        assertEquals(1796576579999L, out.getJSONObject(0).getLong("ts"))
+        assertEquals(1796576700000L, out.getJSONObject(1).getLong("ts"))
+    }
 }
