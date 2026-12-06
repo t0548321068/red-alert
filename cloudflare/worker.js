@@ -63,6 +63,7 @@ const THREATS = { 0: 'ירי רקטות וטילים', 1: 'אירוע חומרי
 const PRE = 'בדקות הקרובות צפויות להתקבל התרעות באזורך', END = 'האירוע הסתיים';
 const CHANNELS = ['PikudHaOref_all', 'tzevaadomm', 'CumtaAlertsChannel', 'Radar_Alerts'];
 const TICK_MS = 5000;
+const MAX_AGE_MS = 90e3;   // התרעה ישנה מזה לא נשלחת לטלפונים
 // אתרי התרעות נוספים (דצמבר 2026) - בגיבוי שניים בכל בדיקה, לפי התור (כל אתר בערך כל 20 שניות).
 // RedAlert Live (חיבור SSE קבוע) - רק בשרת הראשי. פענוח: תשובה -> [{ id, title, areas, at }] או null (לא תקינה)
 const orefAny = t => { if (!t) return []; const j = JSON.parse(t); return (Array.isArray(j) ? j : [j]).filter(o => o && o.id && Array.isArray(o.data) && o.data.length).map(o => ({ id: String(o.id), title: o.title || 'התראה', areas: o.data })); };
@@ -203,6 +204,10 @@ export class Backup {
     m.fails++;
     if (!m.active && m.fails >= 2) {
       m.active = true; m.since = Date.now(); m.n = 0; m.hbAt = 0;
+      // תקלת 6.12.2026 19:03: מזהי טלגרם / אתרים מהכניסה הקודמת לפעולה (לפני ימים) נשארו בזיכרון,
+      // וכל ההודעות שבאו אחריהם נשלחו כהתרעות חדשות. בכל כניסה לפעולה מתחילים מבסיס נקי:
+      // הבדיקה הראשונה של כל מקור רק מסמנת את מה שקיים, בלי לשלוח
+      m.tg = {}; m.sites = {}; m.primed = {};
       await this.save();
       await this.state.storage.setAlarm(Date.now() + 1000);
       await this.admin('⚠️ השרת הראשי לא עונה – השרת המשני (Cloudflare) נכנס לפעולה' + (m.drill ? ' (בדיקה)' : ''));
@@ -274,6 +279,12 @@ export class Backup {
     if (!list) return;
     this.ok(key);
     const seen = this.mem.sites = this.mem.sites || {};
+    const primed = this.mem.primed = this.mem.primed || {};
+    if (!primed[key]) {   // בדיקה ראשונה אחרי כניסה לפעולה - רק מסמנים
+      for (const a of list) seen[key] = ('|' + a.id + '|' + (seen[key] || '')).slice(0, 600);
+      primed[key] = true;
+      return;
+    }
     for (const a of list) {
       const id = '|' + a.id + '|';
       if ((seen[key] || '').includes(id)) continue;
@@ -301,13 +312,18 @@ export class Backup {
       const end = i + 1 < posts.length ? posts[i + 1].index : tail.length;
       const tm = /js-message_text[^>]*>([\s\S]*?)<\/div>/.exec(tail.slice(posts[i].index, end));
       const p = tm && parseTg(decode(tm[1]));
-      if (p) await this.send(p.title, p.areas, key);
+      // שעת ההודעה בטלגרם (<time datetime=...>) - הודעה ישנה לא נשלחת (הסינון ב-send)
+      const dt = /<time[^>]*datetime="([^"]+)"/.exec(tail.slice(posts[i].index, end));
+      const at = dt ? Date.parse(dt[1]) : NaN;
+      if (p) await this.send(p.title, p.areas, key, Number.isFinite(at) ? at : Date.now());
     }
   }
 
   // שליחה לטלפונים - אותה הודעה כמו מהשרת הראשי. אותו יישוב + סוג ב-2 דקות - פעם אחת
   async send(title, areas, src, at = Date.now(), eid = '') {
     const m = this.mem, now = Date.now();
+    // לעולם לא שולחים התרעה ישנה: רק מ-90 השניות האחרונות (תקלת 6.12.2026)
+    if (!(+at > 0) || now - at > MAX_AGE_MS) return;
     for (const k in m.sent) if (now - m.sent[k] > 120e3) delete m.sent[k];
     areas = [...new Set(areas.map(a => String(a).trim()).filter(Boolean))].filter(a => !m.sent[title + '|' + a]);
     if (!areas.length) return;

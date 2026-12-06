@@ -19,8 +19,19 @@ function fresh(key, id) {
   s.add(id); if (s.size > 300) s.delete(s.values().next().value);
   return true;
 }
-function out(key, list, at) {
-  for (const a of list || []) if (a && fresh(key, String(a.id || a.title + '|' + a.at))) send(a.title, a.areas, key, a.at || at || Date.now());
+// בדיקה ראשונה של כל מקור (אחרי הפעלה / חיבור מחדש) - רק מסמנים את מה שקיים, בלי לשלוח;
+// והתרעה עם שעה ישנה מ-90 שניות לא נשלחת (תקלת 6.12.2026: התרעות ישנות נשלחו כחדשות)
+const primed = new Set();
+const MAX_AGE_MS = 90 * 1000;
+// prime - רק במקורות בבדיקה חוזרת (רשימה); בחיבור חי (WebSocket / SSE) כל הודעה היא חדשה
+function out(key, list, at, prime = false) {
+  const first = prime && !primed.has(key); if (prime) primed.add(key);
+  for (const a of list || []) {
+    if (!a || !fresh(key, String(a.id || a.title + '|' + a.at)) || first) continue;
+    const t = a.at || at || Date.now();
+    if (Date.now() - t > MAX_AGE_MS) continue;
+    send(a.title, a.areas, key, t);
+  }
 }
 
 // ---- בדיקה חוזרת ----
@@ -63,7 +74,7 @@ function pollAll() {
           const list = parse(t);
           if (!list) throw new Error('תשובה לא תקינה: ' + t.slice(0, 80));
           ok(key);
-          out(key, list);
+          out(key, list, undefined, true);
         } catch (e) {
           urlAt[key] = ((urlAt[key] || 0) + 1) % urls.length;
           if (urlAt[key] === 0) { fail(key, e); restUntil[key] = Date.now() + 30 * 1000; }   // כל הכתובות נכשלו
