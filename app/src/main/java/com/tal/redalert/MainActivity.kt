@@ -204,6 +204,8 @@ class MainActivity : Activity() {
                  else android.R.style.Theme_DeviceDefault_Light_NoActionBar)
         C.apply(dark, Palettes.current(this, dark))
         super.onCreate(savedInstanceState)
+        // השבתה זמנית: במקום המסך הראשי - מסך ההשבתה
+        if (Off.ON) { startActivity(Intent(this, OffActivity::class.java)); finish(); return }
         Prefs.resetMineOnce(this)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         window.decorView.setBackgroundColor(C.BG)
@@ -620,6 +622,7 @@ class MainActivity : Activity() {
 
     /** המסך נסגר / נבנה מחדש (סיבוב, החלפת ערכת צבעים) - סוגרים עמודים וטיימרים שלא יישארו תלויים */
     override fun onDestroy() {
+        if (Off.ON) { super.onDestroy(); return }
         Prefs.unlisten(this, alertListener)
         endCardMap()
         // בלי להפעיל את פעולות הסגירה של העמודים (למשל טעינה מחדש אחרי החלפת ערכת צבעים)

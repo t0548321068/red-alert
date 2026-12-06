@@ -27,7 +27,7 @@ class AlertWidgetLarge : AppWidgetProvider() {
 
         private fun build(c: Context): RemoteViews {
             val v = RemoteViews(c.packageName, R.layout.widget_large)
-            val on = Prefs.enabled(c)
+            val on = Prefs.enabled(c) && !Off.ON   // השבתה זמנית - "כבוי"
             v.setTextViewText(R.id.wl_status, if (on) "● מוגן" else "○ כבוי")
             v.setTextColor(R.id.wl_status, Color.parseColor(if (on) "#30D158" else "#AAAAAA"))
 

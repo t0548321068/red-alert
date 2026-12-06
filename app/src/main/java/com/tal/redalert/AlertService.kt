@@ -64,6 +64,7 @@ class AlertService : Service() {
 
         /** שומר: מעיר את השירות כל ~5 דקות גם כשהטלפון ישן */
         fun scheduleWatchdog(c: Context) {
+            if (Off.ON) return
             val am = c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
             val pi = PendingIntent.getBroadcast(c, 30, Intent(c, WatchdogReceiver::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -285,6 +286,7 @@ class AlertService : Service() {
             (c.getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(ID_OFF)
 
         fun start(c: Context, testTitle: String? = null, manual: Boolean = false, testBody: String? = null) {
+            if (Off.ON) return   // השבתה זמנית
             clearOff(c)
             val i = Intent(c, AlertService::class.java).putExtra("manual", manual || testTitle != null)
             if (testTitle != null) {
@@ -298,6 +300,7 @@ class AlertService : Service() {
         /** בדיקת אירוע מלא: התרעה מקדימה, אחרי 15 שניות ירי, ובסוף "האירוע הסתיים" */
         /** אירוע מלא לבדיקה: המבזק, ההתרעה והסיום שנבחרו - ברצף */
         fun startTestSequence(c: Context, pre: String, alert: String, end: String) {
+            if (Off.ON) return
             clearOff(c)
             c.startForegroundService(Intent(c, AlertService::class.java).putExtra("manual", true).setAction(ACTION_TEST_SEQ)
                 .putExtra("pre", pre).putExtra("alert", alert).putExtra("end", end))

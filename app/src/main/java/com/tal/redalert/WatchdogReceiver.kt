@@ -7,6 +7,7 @@ import android.content.Intent
 /** שומר: מתעורר כל ~5 דקות (גם כשהטלפון ישן) ובודק שההאזנה וחיבור צופר חיים */
 class WatchdogReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
+        if (Off.ON) return
         val s = AlertService.instance
         when {
             // מחוץ ל-main thread: הבדיקה מחכה למנעול של טיפול בהתרעה, ואסור לחסום את הממשק

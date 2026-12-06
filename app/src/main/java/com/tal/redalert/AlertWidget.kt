@@ -26,7 +26,7 @@ class AlertWidget : AppWidgetProvider() {
         }
 
         /** ההתרעה האחרונה מכל סוג - נשארת עד שמגיעה התרעה אחרת (בלי זמן תפוגה) */
-        fun activeAny(c: Context): org.json.JSONObject? = Prefs.activeAlert(c)
+        fun activeAny(c: Context): org.json.JSONObject? = if (Off.ON) null else Prefs.activeAlert(c)
 
         /** כרטיס צבעוני לפי סוג ההתרעה: אייקון · כותרת · שורה מתחתיה · מיקום */
         fun setAlertBox(v: RemoteViews, j: org.json.JSONObject?, box: Int, icon: Int, title: Int, note: Int, area: Int) {
@@ -51,7 +51,7 @@ class AlertWidget : AppWidgetProvider() {
 
         private fun build(c: Context): RemoteViews {
             val v = RemoteViews(c.packageName, R.layout.widget_alert)
-            val on = Prefs.enabled(c)
+            val on = Prefs.enabled(c) && !Off.ON   // השבתה זמנית - "כבוי"
             v.setTextViewText(R.id.widget_status, if (on) "● מוגן" else "○ כבוי")
             v.setTextColor(R.id.widget_status, Color.parseColor(if (on) "#30D158" else "#AAAAAA"))
 
