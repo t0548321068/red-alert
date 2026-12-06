@@ -20,7 +20,7 @@ if (!key) {
 const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const keyOk = k => { const a = Buffer.from(norm(k)), b = Buffer.from(norm(key)); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 
-const seen = { live: 0, history: 0, archive: 0, ping: 0, fcm: 0 };
+const seen = { live: 0, history: 0, archive: 0, ping: 0, fcm: 0, itim: 0 };
 let forwarded = 0, firstSeen = 0, lastLogged = false;
 
 function body(req, max, done) {
@@ -45,6 +45,13 @@ function handle(req, res, u) {
       res.writeHead(sa ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       return res.end(sa);
     }
+    // זמני שבת מעתים לבינה, שהממסר טען מהבית (השרת ו-Cloudflare חסומים שם)
+    if (kind === 'itim') {
+      let r = { ok: false };
+      try { r = require('./itim').relayResult(JSON.parse(t)); } catch (_) { }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(r));
+    }
     let sent = 0;
     const oref = require('../sources/oref');
     try {
@@ -56,7 +63,9 @@ function handle(req, res, u) {
     forwarded += sent;
     res.writeHead(200, { 'Content-Type': 'application/json' });
     // feed: השרת לא מגיע לפיקוד העורף (ישירות ולא דרך Cloudflare) - הממסר מעביר אליו את פיקוד העורף
-    res.end(JSON.stringify({ ok: true, sent, now, feed: oref.needRelay() }));
+    // itim: כתובות זמני השבת לטעינה מהבית (רק כשהשרת ו-Cloudflare חסומים שם)
+    const itim = require('./itim').relayPaths();
+    res.end(JSON.stringify({ ok: true, sent, now, feed: oref.needRelay(), ...(itim ? { itim } : {}) }));
   });
 }
 

@@ -113,9 +113,42 @@ object Relay {
     fun pingPrimary(key: String): Int = try {
         val (code, body) = http("$PRIMARY/relay/ping", "POST", "", mapOf("X-Relay-Key" to key))
         drill = code == 503 && body.contains("drill")
-        if (code == 200) setFeed(body) else feed = false
+        if (code == 200) { setFeed(body); setItim(body) } else feed = false
         code
     } catch (_: Exception) { drill = false; feed = false; -1 }
+    /** זמני שבת מעתים לבינה (דצמבר 2026): האתר חוסם את השרת הראשי ואת Cloudflare. השרת מבקש בתשובה לבדיקה (itim),
+     *  הממסר טוען את הכתובות מהאינטרנט הביתי פעם אחת ומחזיר לשרת. רק כתובות זמנים של עתים לבינה */
+    @Volatile var itimPaths: List<String> = emptyList()
+    @Volatile var itimBusy = false
+    @Volatile var itimLast = ""          // לתצוגה: מתי ומה יצא
+    private val ITIM_PATH = Regex("^times/bydatesrange/[\\w%,:. /-]+$")
+    private fun setItim(body: String) {
+        if (itimBusy) return
+        val a = try { JSONObject(body).optJSONArray("itim") } catch (_: Exception) { null } ?: return
+        itimPaths = (0 until a.length()).map { a.optString(it) }.filter { ITIM_PATH.matches(it) }.take(200)
+    }
+    /** טוען את כל הכתובות (אחת אחרי השנייה, חצי שנייה ביניהן) ושולח לשרת. רץ ב-Thread נפרד */
+    fun loadItim(c: Context) {
+        // itimBusy כבר דלוק (מי שקרא הדליק אותו לפני שהתחיל את ה-Thread - שלא יתחילו שניים)
+        val paths = itimPaths; itimPaths = emptyList()
+        try {
+            if (paths.isEmpty()) return
+            val out = JSONObject(); var ok = 0; var blocked = 0
+            for (p in paths) {
+                try {
+                    val (code, t) = http("https://itimlabina.co.il/api/" + p.replace(" ", "%20"), headers = mapOf(
+                        "Accept" to "application/json", "Referer" to "https://itimlabina.co.il/",
+                        "User-Agent" to OREF_H.getValue("User-Agent")), timeout = 15000)
+                    if (code == 200 && (t.startsWith("{") || t.startsWith("["))) { out.put(p, t); ok++ } else if (code == 403) blocked++
+                } catch (_: Exception) { }
+                Thread.sleep(500)
+            }
+            val (code, _) = http("$PRIMARY/relay/itim", "POST", out.toString(), mapOf("X-Relay-Key" to key(c), "Content-Type" to "application/json"), timeout = 20000)
+            val t = java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.US).format(java.util.Date())
+            itimLast = "$t · $ok/${paths.size}" + (if (blocked > 0) " · חסום $blocked" else "") + (if (code != 200) " · השרת לא קיבל" else "")
+        } finally { itimBusy = false }
+    }
+
     /** בדיקת גיבוי מהאתר: השרת הראשי עונה "לא זמין" בכוונה - כשהממסר נכנס לפעולה הוא שולח גם התרעת בדיקה */
     @Volatile var drill = false
     fun testAlert(c: Context) = fcm(c, JSONObject().put("topic", "admin")

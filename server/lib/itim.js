@@ -1,6 +1,7 @@
 // זמני שבת וחג אמיתיים מ"עתים לבינה", פעם בשבוע: במוצאי שבת ב-22:00 (שעון ישראל) - לכל 125 המקומות,
 // הכניסות והיציאות של 11 הימים הבאים (כך גם חג באמצע השבוע נתפס). נשמר ב-shabbat_week.json.
-// ישירות מהשרת; אם האתר חוסם - דרך Cloudflare (/itim). בלי קובץ עדכני - הנוסחה (data/shabbat.json)
+// ישירות מהשרת; אם האתר חוסם - דרך Cloudflare (/itim); אם גם זה חסום - דרך הממסר בבית ("ממסר צופר", אינטרנט ביתי).
+// בלי קובץ עדכני - הנוסחה (data/shabbat.json)
 const fs = require('fs');
 const path = require('path');
 const { get, log } = require('./util');
@@ -17,6 +18,10 @@ const il = ms => { const p = Object.fromEntries(ilParts.formatToParts(new Date(m
 let week = null;
 try { week = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (_) { }
 let via = 'direct', running = false, lastTry = 0, lastError = null;
+// דצמבר 2026: עתים לבינה חוסמים את השרת ואת Cloudflare (403 "Attention Required"). כשהטעינה נכשלת -
+// בקשה לממסר בבית: בתשובה לבדיקה שלו (כל דקה) הוא מקבל את רשימת הכתובות, טוען אותן מהבית ומחזיר (/relay/itim)
+let relayJob = null;   // { from, to, n, paths: [נתיב לכל מקום, לפי הסדר], at }
+const PATH_OK = /^times\/bydatesrange\/[\w%,:. \/-]+$/;
 
 async function itimGet(p) {
   if (via === 'direct') {
@@ -59,7 +64,11 @@ async function fetchWeek() {
         }
       }
     }));
-    if (okN < places.length * 0.9) throw new Error(`רק ${okN}/${places.length} מקומות`);
+    if (okN < places.length * 0.9) {
+      relayJob = { from, to, n: places.length, at: Date.now(),
+        paths: places.map(c => `times/bydatesrange/${c.lu}/251/${fmt(from)}/${fmt(to)}/${c.lat}/${c.lng}/${c.el}/null`) };
+      throw new Error(`רק ${okN}/${places.length} מקומות - מבקשים מהממסר בבית`);
+    }
     week = { at: Date.now(), from, to, via, places: res, cut: 1 };
     fs.writeFileSync(FILE + '.tmp', JSON.stringify(week)); fs.renameSync(FILE + '.tmp', FILE);
     log(`itim: זמני שבת לשבוע הבא נטענו (${okN} מקומות, ${via === 'cf' ? 'דרך Cloudflare' : 'ישירות'})`);
@@ -89,4 +98,30 @@ function status() {
     until: week ? il(week.to) : null, lastTry: il(lastTry), lastError };
 }
 
-module.exports = { windowsFor, status, fetchWeek };
+/** לממסר: הכתובות לטעינה (בתשובה לבדיקה שלו) - או null. בקשה בת יותר משעה כבר לא נשלחת */
+function relayPaths() {
+  if (relayJob && Date.now() - relayJob.at > 3600000) relayJob = null;
+  return relayJob ? relayJob.paths : null;
+}
+/** התשובות מהממסר: { "<נתיב>": "<טקסט התשובה>" }. בקשה אחת = ניסיון אחד (גם כשנכשל - הניסיון הבא בטעינה השעתית) */
+function relayResult(map) {
+  const job = relayJob; relayJob = null;
+  if (!job || !map || typeof map !== 'object') return { ok: false };
+  const res = {}; let okN = 0;
+  job.paths.forEach((p, i) => {
+    if (!PATH_OK.test(p) || typeof map[p] !== 'string') return;
+    try { res[i] = windowsOf(JSON.parse(map[p])); okN++; } catch (_) { }
+  });
+  if (okN < job.n * 0.9) {
+    lastError = new Date().toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' }) + ` גם דרך הממסר רק ${okN}/${job.n} מקומות`;
+    log('itim: גם דרך הממסר בבית נכשל -', okN + '/' + job.n);
+    return { ok: false, n: okN };
+  }
+  week = { at: Date.now(), from: job.from, to: job.to, via: 'relay', places: res, cut: 1 };
+  fs.writeFileSync(FILE + '.tmp', JSON.stringify(week)); fs.renameSync(FILE + '.tmp', FILE);
+  lastError = null;
+  log(`itim: זמני שבת לשבוע הבא נטענו (${okN} מקומות, דרך הממסר בבית)`);
+  return { ok: true, n: okN };
+}
+
+module.exports = { windowsFor, status, fetchWeek, relayPaths, relayResult };
