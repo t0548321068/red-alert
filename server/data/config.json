@@ -108,6 +108,6 @@
  "timings": {
   "watchdogMin": 5,
   "watchdogServerMin": 15,
-  "serverStaleMin": 35
+  "serverStaleMin": 1440
  }
 }
