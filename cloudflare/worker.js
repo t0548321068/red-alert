@@ -63,6 +63,8 @@ const THREATS = { 0: 'ירי רקטות וטילים', 1: 'אירוע חומרי
 const PRE = 'בדקות הקרובות צפויות להתקבל התרעות באזורך', END = 'האירוע הסתיים';
 const CHANNELS = ['PikudHaOref_all', 'tzevaadomm', 'CumtaAlertsChannel', 'Radar_Alerts'];
 const TICK_MS = 5000;
+// השבתה זמנית (6.12.2026, לבקשת טל): השרת המשני לא נכנס לפעולה ולא שולח כלום. להחזרה לפעולה: false
+const OFF = true;
 const MAX_AGE_MS = 90e3;   // התרעה ישנה מזה לא נשלחת לטלפונים
 // אתרי התרעות נוספים (דצמבר 2026) - בגיבוי שניים בכל בדיקה, לפי התור (כל אתר בערך כל 20 שניות).
 // RedAlert Live (חיבור SSE קבוע) - רק בשרת הראשי. פענוח: תשובה -> [{ id, title, areas, at }] או null (לא תקינה)
@@ -176,6 +178,10 @@ export class Backup {
   // פעם בדקה: האם השרת הראשי חי
   async tick() {
     const m = this.mem;
+    if (OFF) {
+      if (m.active) { m.active = false; await this.state.storage.deleteAlarm(); await this.save(); }
+      return;
+    }
     let up = false;
     try {
       // /alive - בלי לגרום לשרת הראשי לשלוח סימן חיים לטלפונים (כמו /status)
@@ -219,7 +225,7 @@ export class Backup {
   // מצב גיבוי: כל 5 שניות
   async alarm() {
     const m = await this.load();
-    if (!m.active) return;
+    if (OFF || !m.active) return;
     await this.state.storage.setAlarm(Date.now() + TICK_MS);
     m.n++;
     const jobs = [this.orefLive(), this.tzofar(), this.telegram(CHANNELS[m.n % CHANNELS.length]),
@@ -321,6 +327,7 @@ export class Backup {
 
   // שליחה לטלפונים - אותה הודעה כמו מהשרת הראשי. אותו יישוב + סוג ב-2 דקות - פעם אחת
   async send(title, areas, src, at = Date.now(), eid = '') {
+    if (OFF) return;
     const m = this.mem, now = Date.now();
     // לעולם לא שולחים התרעה ישנה: רק מ-90 השניות האחרונות (תקלת 6.12.2026)
     if (!(+at > 0) || now - at > MAX_AGE_MS) return;
