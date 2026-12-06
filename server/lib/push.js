@@ -59,6 +59,7 @@ function sendResult(ok) {
 // מזהה האירוע של פיקוד העורף שנשלח לכל יישוב: מזהה חדש לאותו יישוב בתוך 2 הדקות = מטח חדש (לא כפילות)
 const lastEid = new Map();
 async function send(title, areas, src, at = Date.now(), eid = '') {
+  if (require('./off')) return;   // השבתה זמנית - שום התרעה לא יוצאת
   const now = Date.now();
   // רק יישובים שעוד לא נשלחו (או מטח חדש) - ומסמנים אותם בזיכרון מיד; בקובץ רק אחרי שליחה מוצלחת
   areas = P.fresh(sentAt, lastEid, title, areas, eid, now);
