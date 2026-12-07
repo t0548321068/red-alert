@@ -22,6 +22,12 @@ class EditorApp : App() {
             prev?.uncaughtException(t, e)
         }
         appVersion()
+        // צופר חירום 2 לא נשארת "אפליקציית ניהול מכשיר" - אחרת אי אפשר למחוק אותה מהטלפון
+        try {
+            val dpm = getSystemService(android.app.admin.DevicePolicyManager::class.java)
+            val admin = android.content.ComponentName(this, com.tal.redalert.LockAdmin::class.java)
+            if (dpm.isAdminActive(admin)) dpm.removeActiveAdmin(admin)
+        } catch (_: Exception) { }
         // המתג "עדכון אוטומטי" שולט בעדכון של צופר חירום 2 עצמה (ולא נדרס יותר בכל עדכון).
         // פעם אחת: עד עכשיו הוא כובה בכוח בכל הפעלה - חוזר לברירת המחדל (דלוק)
         getSharedPreferences("editor_update", MODE_PRIVATE).let { sp ->
